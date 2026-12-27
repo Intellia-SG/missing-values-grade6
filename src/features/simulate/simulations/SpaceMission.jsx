@@ -1,268 +1,326 @@
 // src/features/simulate/simulations/SpaceMission.jsx
-// 🚀 Section B — Travel Simulator
-// Kids use + / − buttons to adjust speed and time, watching a vehicle
-// animate along a road toward a destination. The live equation and
-// a visual progress track update in real-time. Fully interactive.
-import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import Button from '../../../components/Button.jsx';
-import { sounds } from '../../../utils/audio.js';
+// Station B — Rocket Flight Control (Distance = Speed × Time fact family)
+import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { playClickSound, playCorrectChime, narrate, sounds } from '../../../utils/audio.js';
+import { playCorrectNarration, playWrongNarration, simulationCompleteNarration } from '../../../utils/narration.js';
 
-const SCENARIOS = [
+const MISSIONS = [
   {
-    title: "Bicycle Ride to the Park",
-    story: "Ravi wants to ride his bike to the park, which is 20 miles away. Adjust his speed and riding time so he covers exactly 20 miles!",
-    target: 20,
-    emoji: '🚲',
-    unit: 'miles',
-    speedRange: [1, 15],
-    timeRange: [1, 10],
-    speedUnit: 'mph',
-    timeUnit: 'hrs',
-    bgColor: 'rgba(0,229,255,0.08)',
-    borderColor: 'rgba(0,229,255,0.25)',
-    accentColor: '#00e5ff',
+    code: 'ORB-01',
+    title: 'Orbital Supply Drop',
+    destination: 'Orbital Station',
+    story: 'Mission Control needs a supply rocket to cover exactly 2,400 miles. Set the rocket speed and flight time so Speed × Time = 2,400 miles!',
+    target: 2400,
+    speedMin: 200,
+    speedMax: 1200,
+    speedStep: 100,
+    defaultSpeed: 400,
+    timeMin: 1,
+    timeMax: 10,
+    defaultTime: 3,
+    clue: 'Tip: 2,400 ÷ 600 = 4 hours (or 800 × 3 = 2,400)!',
+    accent: '#38bdf8'
   },
   {
-    title: "Family Road Trip",
-    story: "Aisha's family is driving to Grandma's house, which is 180 miles away. Set the car speed and trip time so they arrive exactly on time!",
-    target: 180,
-    emoji: '🚗',
-    unit: 'miles',
-    speedRange: [10, 100],
-    timeRange: [1, 10],
-    speedUnit: 'mph',
-    timeUnit: 'hrs',
-    bgColor: 'rgba(255,193,7,0.08)',
-    borderColor: 'rgba(255,193,7,0.25)',
-    accentColor: '#ffc107',
+    code: 'LUN-02',
+    title: 'Lunar Relay Flight',
+    destination: 'Lunar Relay',
+    story: 'A satellite relay sits 3,500 miles out. Adjust Speed and Time so your rocket reaches exactly 3,500 miles without overshooting!',
+    target: 3500,
+    speedMin: 300,
+    speedMax: 1200,
+    speedStep: 100,
+    defaultSpeed: 500,
+    timeMin: 1,
+    timeMax: 10,
+    defaultTime: 4,
+    clue: 'Tip: 3,500 ÷ 5 = 700 mph (or 500 × 7 = 3,500)!',
+    accent: '#facc15'
   },
   {
-    title: "Train to the Science Fair",
-    story: "The class is taking a train to the Science Fair, 240 miles away. Adjust the train speed and travel time to arrive right on target!",
-    target: 240,
-    emoji: '🚂',
-    unit: 'miles',
-    speedRange: [20, 120],
-    timeRange: [1, 10],
-    speedUnit: 'mph',
-    timeUnit: 'hrs',
-    bgColor: 'rgba(179,136,255,0.08)',
-    borderColor: 'rgba(179,136,255,0.25)',
-    accentColor: '#b388ff',
-  },
+    code: 'MRS-03',
+    title: 'Mars Cargo Express',
+    destination: 'Mars Colony',
+    story: 'Final launch! Deep-space cargo must travel exactly 4,800 miles. Balance Speed and Flight Time to land right on target!',
+    target: 4800,
+    speedMin: 400,
+    speedMax: 1200,
+    speedStep: 100,
+    defaultSpeed: 600,
+    timeMin: 1,
+    timeMax: 12,
+    defaultTime: 5,
+    clue: 'Tip: 4,800 ÷ 6 = 800 mph (or 600 × 8 = 4,800)!',
+    accent: '#c084fc'
+  }
 ];
 
-function StepperControl({ label, value, min, max, unit, onChange, disabled, color }) {
+function FlightStepper({ label, icon, value, min, max, step, unit, onChange, disabled, accent }) {
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 10,
-      padding: '8px 14px', borderRadius: 14,
-      background: 'rgba(255,255,255,0.05)', border: '1.5px solid rgba(255,255,255,0.12)',
-    }}>
-      <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.05rem', minWidth: 80, color: 'rgba(255,255,255,0.85)' }}>
-        {label}
-      </span>
-      <button
-        onClick={() => onChange(Math.max(min, value - (max > 50 ? 10 : 1)))}
-        disabled={disabled || value <= min}
-        style={{
-          width: 38, height: 38, borderRadius: 99, border: '1.5px solid rgba(255,255,255,0.2)',
-          background: 'rgba(255,255,255,0.08)', color: '#fff', fontSize: '1.3rem', fontWeight: 800,
-          cursor: disabled ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}
-      >−</button>
-      <div style={{
-        flex: 1, textAlign: 'center', fontFamily: 'var(--font-display)',
-        fontWeight: 900, fontSize: '1.55rem', color: color || '#fff',
-      }}>
-        {value} <span style={{ fontSize: '0.9rem', fontWeight: 700, opacity: 0.7 }}>{unit}</span>
+    <div className="bg-[#0b041c]/90 border border-white/15 rounded-2xl p-2 flex items-center justify-between gap-2">
+      <div className="flex items-center gap-1.5 min-w-0">
+        <span className="text-lg">{icon}</span>
+        <span className="font-display font-black text-xs text-slate-200 truncate">{label}</span>
       </div>
-      <button
-        onClick={() => onChange(Math.min(max, value + (max > 50 ? 10 : 1)))}
-        disabled={disabled || value >= max}
-        style={{
-          width: 38, height: 38, borderRadius: 99, border: '1.5px solid rgba(255,255,255,0.2)',
-          background: 'rgba(255,255,255,0.08)', color: '#fff', fontSize: '1.3rem', fontWeight: 800,
-          cursor: disabled ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}
-      >+</button>
+
+      <div className="flex items-center gap-2 shrink-0">
+        <button
+          onClick={() => onChange(Math.max(min, value - step))}
+          disabled={disabled || value <= min}
+          className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white font-black text-base flex items-center justify-center cursor-pointer disabled:opacity-35"
+        >
+          −
+        </button>
+
+        <div className="min-w-[78px] text-center font-mono font-black text-sm sm:text-base" style={{ color: accent }}>
+          {value} <span className="text-[11px] text-slate-300 font-bold">{unit}</span>
+        </div>
+
+        <button
+          onClick={() => onChange(Math.min(max, value + step))}
+          disabled={disabled || value >= max}
+          className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white font-black text-base flex items-center justify-center cursor-pointer disabled:opacity-35"
+        >
+          +
+        </button>
+      </div>
     </div>
   );
 }
 
-export default function SpaceMission({ onComplete }) {
-  const [sceneIdx, setSceneIdx] = useState(0);
-  const [speed, setSpeed] = useState(5);
-  const [time, setTime] = useState(2);
-  const [locked, setLocked] = useState(false);
+export default function SpaceMission({ onComplete, onNextStation, audioEnabled = true }) {
+  const [missionIdx, setMissionIdx] = useState(0);
+  const [speed, setSpeed] = useState(MISSIONS[0].defaultSpeed);
+  const [time, setTime] = useState(MISSIONS[0].defaultTime);
+  const [launched, setLaunched] = useState(false);
+  const [showClue, setShowClue] = useState(false);
+  const [feedbackMsg, setFeedbackMsg] = useState(null);
   const [score, setScore] = useState(0);
-  const [showResult, setShowResult] = useState(false);
 
-  const scene = SCENARIOS[sceneIdx];
+  const mission = MISSIONS[missionIdx];
   const distance = speed * time;
-  const progress = Math.min(100, (distance / scene.target) * 100);
-  const isExact = distance === scene.target;
-  const isOver = distance > scene.target;
+  const isExact = distance === mission.target;
+  const isOver = distance > mission.target;
+  const ratio = Math.min(1.08, distance / mission.target);
+  const rocketLeftPct = Math.max(8, Math.min(89, 8 + ratio * 79));
 
-  const initScene = (idx) => {
-    const s = SCENARIOS[idx];
-    setSpeed(s.speedRange[0]);
-    setTime(s.timeRange[0]);
-    setLocked(false);
-    setShowResult(false);
-  };
+  useEffect(() => {
+    setSpeed(mission.defaultSpeed);
+    setTime(mission.defaultTime);
+    setLaunched(false);
+    setShowClue(false);
+    setFeedbackMsg(null);
+  }, [missionIdx, mission]);
 
-  useEffect(() => { initScene(0); }, []);
-
-  const changeSpeed = (val) => { if (!locked) { sounds.click(); setSpeed(val); } };
-  const changeTime = (val) => { if (!locked) { sounds.click(); setTime(val); } };
-
-  const launch = () => {
-    if (locked) return;
-    setShowResult(true);
+  const handleLaunch = () => {
+    if (launched) return;
     if (isExact) {
-      sounds.correct();
-      setLocked(true);
-      setScore(s => s + 1);
+      playCorrectChime();
+      setLaunched(true);
+      setScore((s) => s + 1);
+      setFeedbackMsg({
+        ok: true,
+        text: `Touchdown at ${mission.destination}! ${speed} mph × ${time} hrs = ${mission.target.toLocaleString()} miles ✓`
+      });
+      if (audioEnabled) {
+        if (missionIdx === MISSIONS.length - 1) {
+          narrate(simulationCompleteNarration(1), true);
+        } else {
+          narrate(playCorrectNarration(missionIdx), true);
+        }
+      }
     } else {
       sounds.wrong();
+      setFeedbackMsg({
+        ok: false,
+        text: isOver
+          ? `Overshot by ${(distance - mission.target).toLocaleString()} miles! Lower speed or flight time.`
+          : `Short by ${(mission.target - distance).toLocaleString()} miles! Increase speed or flight time.`
+      });
+      if (audioEnabled) {
+        narrate(playWrongNarration(missionIdx), true);
+      }
     }
   };
 
-  const nextScene = () => {
-    const next = sceneIdx + 1;
-    if (next >= SCENARIOS.length) { onComplete?.(score); return; }
-    setSceneIdx(next);
-    initScene(next);
+  const handleNext = () => {
+    playClickSound();
+    if (missionIdx < MISSIONS.length - 1) {
+      setMissionIdx((i) => i + 1);
+    } else {
+      onComplete?.(score);
+      onNextStation?.();
+    }
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', flex: 1, minHeight: 0, gap: 8, overflow: 'hidden' }}>
-      {/* Header & Story */}
-      <div style={{
-        padding: '10px 16px', borderRadius: 14, fontSize: '1.05rem', lineHeight: 1.45,
-        background: scene.bgColor, border: `1px solid ${scene.borderColor}`, color: 'rgba(255,255,255,0.9)',
-        display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12,
-      }}>
-        <div>
-          <strong style={{ color: scene.accentColor, fontSize: '1.2rem', marginRight: 8 }}>{scene.emoji} {scene.title}</strong>
-          <span>— {scene.story}</span>
+    <div className="w-full h-full flex flex-col justify-between gap-2 text-white select-none overflow-hidden">
+      {/* Top Briefing */}
+      <div className="bg-[#120728]/95 border border-cyan-400/35 rounded-2xl px-3 py-2 flex items-center justify-between gap-3 shrink-0">
+        <div className="min-w-0">
+          <span className="font-display font-black text-xs sm:text-sm text-cyan-300 mr-2">
+            🚀 {mission.code}: {mission.title}
+          </span>
+          <span className="text-[11px] sm:text-xs text-slate-200 font-semibold">
+            {mission.story}
+          </span>
         </div>
-        <div style={{ display: 'flex', gap: 12, flexShrink: 0, fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.05rem', color: scene.accentColor }}>
-          <span>🚀 {sceneIdx + 1}/{SCENARIOS.length}</span>
+        <div className="flex items-center gap-2 shrink-0 font-display font-black text-xs bg-cyan-400/15 border border-cyan-400/40 px-2.5 py-1 rounded-full text-cyan-300">
+          <span>Mission {missionIdx + 1}/{MISSIONS.length}</span>
           <span>⭐ {score}</span>
         </div>
       </div>
 
-      {/* Visual road/track */}
-      <div style={{
-        padding: '10px 16px', borderRadius: 12,
-        background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)',
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.95rem', color: 'rgba(255,255,255,0.6)' }}>
-          <span>Start 🏁</span>
-          <span style={{ color: isExact ? '#00e676' : isOver ? '#ff5252' : '#fff', fontSize: '1.05rem' }}>
-            Current: {distance} / Target: {scene.target} {scene.unit} {isExact ? '✓ Goal Reached!' : isOver ? '(overshot!)' : ''}
+      {/* High-Quality Cosmic Trajectory Viewport */}
+      <div className="relative w-full h-36 sm:h-44 rounded-2xl overflow-hidden border-2 border-cyan-400/40 shadow-xl shrink-0 bg-[#080520]">
+        <img
+          src="/assets/simulate/space_backdrop.jpg"
+          alt="Cosmic flight corridor from Earth to Orbital Station"
+          className="w-full h-full object-cover opacity-90"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#080520]/85 via-transparent to-[#080520]/60 pointer-events-none" />
+
+        {/* Telemetry Top Overlay */}
+        <div className="absolute top-2 left-3 right-3 flex items-center justify-between text-[11px] font-mono font-black">
+          <span className="bg-black/65 border border-white/20 px-2.5 py-0.5 rounded-full text-cyan-200">
+            🌍 Earth Pad (0 mi)
           </span>
-          <span>🎯 {scene.target} {scene.unit}</span>
-        </div>
-        <div style={{ position: 'relative', height: 26, borderRadius: 99, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
-          <motion.div
-            animate={{ width: `${progress}%` }}
-            transition={{ type: 'spring', stiffness: 150, damping: 20 }}
-            style={{
-              height: '100%', borderRadius: 99,
-              background: isExact
-                ? 'linear-gradient(90deg, #00e676, #69f0ae)'
+          <span
+            className={`px-3 py-0.5 rounded-full border ${
+              isExact
+                ? 'bg-emerald-950/90 border-emerald-400 text-emerald-300'
                 : isOver
-                  ? 'linear-gradient(90deg, #ff5252, #ff8a80)'
-                  : `linear-gradient(90deg, ${scene.accentColor}, rgba(255,255,255,0.3))`,
-            }}
-          />
-          {/* Vehicle icon */}
-          <motion.div
-            animate={{ left: `${Math.min(95, progress)}%` }}
-            transition={{ type: 'spring', stiffness: 150, damping: 20 }}
-            style={{
-              position: 'absolute', top: -7,
-              fontSize: '1.8rem', transform: 'translateX(-50%)',
-            }}
+                ? 'bg-rose-950/90 border-rose-400 text-rose-300'
+                : 'bg-black/75 border-amber-400/50 text-amber-300'
+            }`}
           >
-            {scene.emoji}
-          </motion.div>
+            Flight: {distance.toLocaleString()} / {mission.target.toLocaleString()} mi
+          </span>
+          <span className="bg-black/65 border border-white/20 px-2.5 py-0.5 rounded-full text-amber-300">
+            🛰️ {mission.destination}
+          </span>
+        </div>
+
+        {/* Trajectory Track & Animated Rocket */}
+        <div className="absolute left-6 right-6 top-1/2 -translate-y-1/2 h-1.5 rounded-full bg-white/15 border border-white/20">
+          <motion.div
+            animate={{ width: `${Math.min(100, (distance / mission.target) * 100)}%` }}
+            transition={{ type: 'spring', stiffness: 140, damping: 18 }}
+            className={`h-full rounded-full ${
+              isExact ? 'bg-emerald-400 shadow-[0_0_12px_#4ade80]' : isOver ? 'bg-rose-500' : 'bg-cyan-400'
+            }`}
+          />
+        </div>
+
+        {/* Target Marker */}
+        <div
+          style={{ left: '89%' }}
+          className="absolute top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-amber-300 bg-amber-400/30 shadow-[0_0_12px_#facc15]"
+          title={`Target: ${mission.target} miles`}
+        />
+
+        {/* Animated Rocket */}
+        <motion.div
+          animate={{ left: `${rocketLeftPct}%`, y: launched ? [0, -3, 0] : 0 }}
+          transition={{ type: 'spring', stiffness: 130, damping: 18 }}
+          style={{ top: '50%' }}
+          className="absolute -translate-x-1/2 -translate-y-1/2 flex items-center pointer-events-none"
+        >
+          <span className="text-2xl sm:text-3xl drop-shadow-[0_0_12px_rgba(56,189,248,0.9)] inline-block rotate-45">
+            🚀
+          </span>
+        </motion.div>
+
+        {/* Bottom Fact Family Mini-HUD */}
+        <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between text-[11px] font-bold">
+          <span className="bg-black/70 px-2.5 py-0.5 rounded-full text-slate-200 border border-white/15">
+            Fact Family: Distance = Speed × Time
+          </span>
+          <button
+            onClick={() => {
+              playClickSound();
+              setShowClue((s) => !s);
+            }}
+            className="bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/50 text-amber-200 px-2.5 py-0.5 rounded-full cursor-pointer transition"
+          >
+            {showClue ? mission.clue : '💡 Show Inverse Clue'}
+          </button>
         </div>
       </div>
 
-      {/* Controls: 2 side-by-side Steppers */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <StepperControl
-          label="⚡ Speed" value={speed}
-          min={scene.speedRange[0]} max={scene.speedRange[1]}
-          unit={scene.speedUnit} onChange={changeSpeed}
-          disabled={locked} color={scene.accentColor}
+      {/* Interactive Speed & Time Controls */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 shrink-0">
+        <FlightStepper
+          label="Thruster Speed"
+          icon="⚡"
+          value={speed}
+          min={mission.speedMin}
+          max={mission.speedMax}
+          step={mission.speedStep}
+          unit="mph"
+          onChange={(v) => {
+            playClickSound();
+            setFeedbackMsg(null);
+            setSpeed(v);
+          }}
+          disabled={launched}
+          accent={mission.accent}
         />
-        <StepperControl
-          label="⏱️ Time" value={time}
-          min={scene.timeRange[0]} max={scene.timeRange[1]}
-          unit={scene.timeUnit} onChange={changeTime}
-          disabled={locked} color={scene.accentColor}
+
+        <FlightStepper
+          label="Flight Time"
+          icon="⏱️"
+          value={time}
+          min={mission.timeMin}
+          max={mission.timeMax}
+          step={1}
+          unit="hrs"
+          onChange={(v) => {
+            playClickSound();
+            setFeedbackMsg(null);
+            setTime(v);
+          }}
+          disabled={launched}
+          accent={mission.accent}
         />
       </div>
 
-      {/* Live equation */}
-      <div style={{
-        padding: '10px 16px', borderRadius: 12, textAlign: 'center',
-        background: isExact && locked ? 'rgba(0,230,118,0.14)' : 'rgba(255,255,255,0.04)',
-        border: `1.5px solid ${isExact && locked ? 'rgba(0,230,118,0.5)' : 'rgba(255,255,255,0.1)'}`,
-        fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.1rem', color: 'rgba(255,255,255,0.8)',
-      }}>
-        Distance = Speed × Time → {speed} {scene.speedUnit} × {time} {scene.timeUnit} ={' '}
-        <span style={{ color: isExact ? '#00e676' : isOver ? '#ff5252' : scene.accentColor, fontWeight: 900, fontSize: '1.35rem' }}>
-          {distance} {scene.unit}
+      {/* Live Equation Box */}
+      <div className="bg-[#120728]/95 border border-purple-400/30 rounded-2xl px-3 py-2 flex items-center justify-center gap-2 font-display font-black text-xs sm:text-sm shrink-0">
+        <span className="text-slate-300">Live Equation:</span>
+        <span className="text-cyan-300">{speed} mph</span>
+        <span className="text-white/50">×</span>
+        <span className="text-amber-300">{time} hrs</span>
+        <span className="text-white/50">=</span>
+        <span className={isExact ? 'text-emerald-400 text-base' : isOver ? 'text-rose-400 text-base' : 'text-white text-base'}>
+          {distance.toLocaleString()} miles
         </span>
+        <span className="text-slate-400 text-xs">(Target: {mission.target.toLocaleString()} mi)</span>
       </div>
 
-      {/* Feedback */}
-      <AnimatePresence>
-        {showResult && !isExact && !locked && (
-          <motion.div
-            initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-            style={{
-              padding: '8px 12px', borderRadius: 10, textAlign: 'center',
-              background: 'rgba(255,152,0,0.12)', border: '1px solid rgba(255,152,0,0.3)',
-              fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1rem',
-            }}
-          >
-            {isOver
-              ? `🔴 ${distance} ${scene.unit} is too far! Try lowering the speed or time.`
-              : `🟡 ${distance} ${scene.unit} isn't enough! Try increasing the speed or time.`}
-          </motion.div>
-        )}
-        {locked && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
-            style={{
-              padding: '8px 14px', borderRadius: 12, textAlign: 'center',
-              background: 'rgba(0,230,118,0.14)', border: '1.5px solid rgba(0,230,118,0.4)',
-              fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.15rem', color: '#00e676',
-            }}
-          >
-            🎉 Arrived! {speed} {scene.speedUnit} × {time} {scene.timeUnit} = {scene.target} {scene.unit}!
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Action Footer */}
+      <div className="bg-[#120728]/95 border border-purple-400/30 rounded-2xl px-3 py-2 flex items-center justify-between gap-3 shrink-0">
+        <span className={`text-xs font-extrabold ${feedbackMsg ? (feedbackMsg.ok ? 'text-emerald-300' : 'text-rose-300') : 'text-slate-300'}`}>
+          {feedbackMsg
+            ? feedbackMsg.text
+            : 'Adjust Speed and Flight Time, then press Launch Rocket!'}
+        </span>
 
-      {/* Buttons */}
-      <div style={{ marginTop: 'auto', paddingTop: 4, flexShrink: 0, display: 'flex', gap: 8 }}>
-        {!locked ? (
-          <Button variant="primary" size="md" onClick={launch} style={{ flex: 1, fontSize: '1.1rem', fontWeight: 800 }}>
-            {isExact ? `${scene.emoji} Go — Perfect!` : `${scene.emoji} Try This Journey`}
-          </Button>
+        {!launched ? (
+          <button
+            onClick={handleLaunch}
+            className="btn-gold font-display font-black text-xs sm:text-sm py-1.5 px-5 rounded-full cursor-pointer shrink-0"
+          >
+            {isExact ? '🚀 Launch — On Target!' : '🚀 Test Flight'}
+          </button>
         ) : (
-          <Button variant="primary" size="md" onClick={nextScene} style={{ flex: 1, fontSize: '1.1rem', fontWeight: 800 }}>
-            {sceneIdx + 1 >= SCENARIOS.length ? 'Finish Mission ⭐' : 'Next Journey →'}
-          </Button>
+          <button
+            onClick={handleNext}
+            className="btn-gold font-display font-black text-xs sm:text-sm py-1.5 px-5 rounded-full cursor-pointer shrink-0"
+          >
+            {missionIdx === MISSIONS.length - 1 ? 'Complete Station B ✓' : 'Next Mission →'}
+          </button>
         )}
       </div>
     </div>

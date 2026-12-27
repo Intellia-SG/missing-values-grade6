@@ -1,288 +1,404 @@
 // src/features/simulate/simulations/BusinessMission.jsx
-// 💰 Section C — Kid Business Simulator
-// Kids run their own business! They set the selling price per item and
-// number of items sold using stepper controls. Costs are fixed.
-// A visual dashboard shows Revenue, Cost, and Profit updating live.
-// Goal: reach a target profit. Fully interactive — no Q&A.
+// Station C — Market Stall Manager & Two-Stall Profit Comparison (Grade 6 Missing Values)
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import Button from '../../../components/Button.jsx';
-import { sounds } from '../../../utils/audio.js';
+import { playClickSound, playCorrectChime, narrate, sounds } from '../../../utils/audio.js';
+import { playCorrectNarration, playWrongNarration, simulationCompleteNarration } from '../../../utils/narration.js';
 
-const SCENARIOS = [
+const ROUNDS = [
   {
-    title: "Lemonade Stand",
-    story: "Emma and Leo are running a lemonade stand! Supplies cost $12. Set the price per cup and how many cups to sell. Try to make exactly $18 profit!",
-    emoji: '🍋',
-    fixedCost: 12,
-    targetProfit: 18,
-    priceRange: [1, 10],
-    qtyRange: [1, 20],
-    priceLabel: 'Price per Cup',
-    qtyLabel: 'Cups Sold',
-    itemEmoji: '🥤',
-    accentColor: '#ffc107',
-    bgColor: 'rgba(255,193,7,0.08)',
-    borderColor: 'rgba(255,193,7,0.25)',
+    id: 0,
+    title: 'Lemonade Stand vs. Hot Dog Cart',
+    stallA: {
+      name: "Maya's Lemonade Stand",
+      emoji: '🍋',
+      image: '/assets/story/story_c.jpg',
+      supplies: 'Lemons $5 + Cups $4 + Ice $3',
+      fixedCost: 12,
+      targetProfit: 18,
+      priceMin: 1,
+      priceMax: 8,
+      defaultPrice: 2,
+      qtyMin: 2,
+      qtyMax: 18,
+      defaultQty: 8,
+      unitName: 'cups'
+    },
+    stallB: {
+      name: "Zayn's Hot Dog Cart",
+      emoji: '🌭',
+      revenue: 32,
+      detail: '8 hot dogs × $4',
+      cost: 17,
+      profit: 15
+    },
+    winner: 'A',
+    clue: 'To earn $18 profit with $12 fixed cost, Revenue must equal $18 + $12 = $30!'
   },
   {
-    title: "Bake Sale",
-    story: "The class is holding a bake sale! Ingredients cost $20. Set the price per cookie and how many to sell. Target profit: $25!",
-    emoji: '🍪',
-    fixedCost: 20,
-    targetProfit: 25,
-    priceRange: [1, 10],
-    qtyRange: [1, 25],
-    priceLabel: 'Price per Cookie',
-    qtyLabel: 'Cookies Sold',
-    itemEmoji: '🍪',
-    accentColor: '#ff9800',
-    bgColor: 'rgba(255,152,0,0.08)',
-    borderColor: 'rgba(255,152,0,0.25)',
+    id: 1,
+    title: 'Bake Sale Booth vs. Smoothie Stand',
+    stallA: {
+      name: 'Class Bake Sale',
+      emoji: '🍪',
+      image: '/assets/simulate/market_stall.jpg',
+      supplies: 'Flour $7 + Chocolate $8 + Boxes $5',
+      fixedCost: 20,
+      targetProfit: 25,
+      priceMin: 1,
+      priceMax: 10,
+      defaultPrice: 3,
+      qtyMin: 2,
+      qtyMax: 20,
+      defaultQty: 10,
+      unitName: 'cookies'
+    },
+    stallB: {
+      name: 'Tropical Smoothie Stall',
+      emoji: '🥤',
+      revenue: 48,
+      detail: '12 smoothies × $4',
+      cost: 18,
+      profit: 30
+    },
+    winner: 'B',
+    clue: 'To earn $25 profit with $20 fixed cost, Revenue must equal $25 + $20 = $45!'
   },
   {
-    title: "Car Wash Day",
-    story: "The soccer team is washing cars to raise money! Supplies cost $15. Set the price per car wash and how many cars to wash. Target profit: $35!",
-    emoji: '🚗',
-    fixedCost: 15,
-    targetProfit: 35,
-    priceRange: [2, 15],
-    qtyRange: [1, 20],
-    priceLabel: 'Price per Wash',
-    qtyLabel: 'Cars Washed',
-    itemEmoji: '🚗',
-    accentColor: '#00e5ff',
-    bgColor: 'rgba(0,229,255,0.08)',
-    borderColor: 'rgba(0,229,255,0.25)',
-  },
+    id: 2,
+    title: 'Craft Booth vs. Popcorn Stand',
+    stallA: {
+      name: 'Bracelet Craft Booth',
+      emoji: '🎨',
+      image: '/assets/simulate/market_stall.jpg',
+      supplies: 'Beads $8 + Cord $4 + Display $3',
+      fixedCost: 15,
+      targetProfit: 35,
+      priceMin: 2,
+      priceMax: 12,
+      defaultPrice: 4,
+      qtyMin: 2,
+      qtyMax: 20,
+      defaultQty: 8,
+      unitName: 'bracelets'
+    },
+    stallB: {
+      name: 'Cinema Popcorn Stand',
+      emoji: '🍿',
+      revenue: 42,
+      detail: '14 bags × $3',
+      cost: 14,
+      profit: 28
+    },
+    winner: 'A',
+    clue: 'To earn $35 profit with $15 fixed cost, Revenue must equal $35 + $15 = $50!'
+  }
 ];
 
-function Stepper({ label, value, min, max, unit, onChange, disabled, color, emoji }) {
+function MiniStepper({ label, value, min, max, prefix = '', suffix = '', onChange, disabled }) {
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 10,
-      padding: '8px 14px', borderRadius: 14,
-      background: 'rgba(255,255,255,0.05)', border: '1.5px solid rgba(255,255,255,0.12)',
-    }}>
-      <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.05rem', minWidth: 95, color: 'rgba(255,255,255,0.85)' }}>
-        {emoji} {label}
-      </span>
-      <button
-        onClick={() => onChange(Math.max(min, value - 1))}
-        disabled={disabled || value <= min}
-        style={{
-          width: 38, height: 38, borderRadius: 99, border: '1.5px solid rgba(255,255,255,0.2)',
-          background: 'rgba(255,255,255,0.08)', color: '#fff', fontSize: '1.3rem', fontWeight: 800,
-          cursor: disabled ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}
-      >−</button>
-      <div style={{
-        flex: 1, textAlign: 'center', fontFamily: 'var(--font-display)',
-        fontWeight: 900, fontSize: '1.55rem', color: color || '#fff',
-      }}>
-        {unit === '$' ? `$${value}` : value}
-        {unit !== '$' && <span style={{ fontSize: '0.85rem', fontWeight: 700, opacity: 0.65 }}> {unit}</span>}
+    <div className="bg-[#0b041c]/90 border border-white/15 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+      <span className="font-display font-black text-[11px] sm:text-xs text-slate-200 truncate">{label}</span>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <button
+          onClick={() => onChange(Math.max(min, value - 1))}
+          disabled={disabled || value <= min}
+          className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white font-black text-sm flex items-center justify-center cursor-pointer disabled:opacity-35"
+        >
+          −
+        </button>
+        <span className="min-w-[54px] text-center font-mono font-black text-xs sm:text-sm text-amber-300">
+          {prefix}{value}{suffix}
+        </span>
+        <button
+          onClick={() => onChange(Math.min(max, value + 1))}
+          disabled={disabled || value >= max}
+          className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white font-black text-sm flex items-center justify-center cursor-pointer disabled:opacity-35"
+        >
+          +
+        </button>
       </div>
-      <button
-        onClick={() => onChange(Math.min(max, value + 1))}
-        disabled={disabled || value >= max}
-        style={{
-          width: 38, height: 38, borderRadius: 99, border: '1.5px solid rgba(255,255,255,0.2)',
-          background: 'rgba(255,255,255,0.08)', color: '#fff', fontSize: '1.3rem', fontWeight: 800,
-          cursor: disabled ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}
-      >+</button>
     </div>
   );
 }
 
-export default function BusinessMission({ onComplete }) {
-  const [sceneIdx, setSceneIdx] = useState(0);
-  const [price, setPrice] = useState(1);
-  const [qty, setQty] = useState(1);
-  const [locked, setLocked] = useState(false);
+export default function BusinessMission({ onComplete, onNextStation, isLastStation, audioEnabled = true }) {
+  const [roundIdx, setRoundIdx] = useState(0);
+  const [price, setPrice] = useState(ROUNDS[0].stallA.defaultPrice);
+  const [qty, setQty] = useState(ROUNDS[0].stallA.defaultQty);
+  const [step1Done, setStep1Done] = useState(false);
+  const [pickedWinner, setPickedWinner] = useState(null);
+  const [roundDone, setRoundDone] = useState(false);
+  const [missionFinished, setMissionFinished] = useState(false);
+  const [feedbackMsg, setFeedbackMsg] = useState(null);
   const [score, setScore] = useState(0);
-  const [showResult, setShowResult] = useState(false);
 
-  const scene = SCENARIOS[sceneIdx];
-  const revenue = price * qty;
-  const profit = revenue - scene.fixedCost;
-  const isExact = profit === scene.targetProfit;
-  const isOver = profit > scene.targetProfit;
-  const profitPercent = Math.min(100, Math.max(0, (profit / scene.targetProfit) * 100));
+  const round = ROUNDS[roundIdx];
+  const { stallA, stallB } = round;
 
-  const initScene = (idx) => {
-    const s = SCENARIOS[idx];
-    setPrice(s.priceRange[0]);
-    setQty(s.qtyRange[0]);
-    setLocked(false);
-    setShowResult(false);
-  };
+  const revenueA = price * qty;
+  const profitA = revenueA - stallA.fixedCost;
+  const targetRev = stallA.targetProfit + stallA.fixedCost;
+  const isProfitExact = profitA === stallA.targetProfit;
 
-  useEffect(() => { initScene(0); }, []);
+  useEffect(() => {
+    setPrice(round.stallA.defaultPrice);
+    setQty(round.stallA.defaultQty);
+    setStep1Done(false);
+    setPickedWinner(null);
+    setRoundDone(false);
+    setFeedbackMsg(null);
+  }, [roundIdx, round]);
 
-  const changePrice = (val) => { if (!locked) { sounds.click(); setPrice(val); } };
-  const changeQty = (val) => { if (!locked) { sounds.click(); setQty(val); } };
-
-  const tryIt = () => {
-    if (locked) return;
-    setShowResult(true);
-    if (isExact) {
-      sounds.correct();
-      setLocked(true);
-      setScore(s => s + 1);
+  const handleCheckProfit = () => {
+    if (step1Done) return;
+    if (isProfitExact) {
+      playCorrectChime();
+      setStep1Done(true);
+      setFeedbackMsg({
+        ok: true,
+        text: `Great! ${stallA.name} made $${profitA} profit. Now compare Stall A vs Stall B below!`
+      });
+      if (audioEnabled) narrate(playCorrectNarration(roundIdx), true);
     } else {
       sounds.wrong();
+      setFeedbackMsg({
+        ok: false,
+        text:
+          profitA < stallA.targetProfit
+            ? `Profit is $${profitA} (need $${stallA.targetProfit}). Hint: ${round.clue}`
+            : `Profit is $${profitA} (too high — need $${stallA.targetProfit}). Lower price or quantity!`
+      });
+      if (audioEnabled) narrate(playWrongNarration(roundIdx), true);
     }
   };
 
-  const nextScene = () => {
-    const next = sceneIdx + 1;
-    if (next >= SCENARIOS.length) { onComplete?.(score); return; }
-    setSceneIdx(next);
-    initScene(next);
+  const handlePickWinner = (choice) => {
+    if (!step1Done || roundDone) return;
+    playClickSound();
+    setPickedWinner(choice);
+    if (choice === round.winner) {
+      playCorrectChime();
+      setRoundDone(true);
+      setScore((s) => s + 1);
+      const winProfit = choice === 'A' ? profitA : stallB.profit;
+      const loseProfit = choice === 'A' ? stallB.profit : profitA;
+      setFeedbackMsg({
+        ok: true,
+        text: `Correct! Stall ${choice} wins with $${winProfit} profit vs $${loseProfit} (+$${winProfit - loseProfit} more)!`
+      });
+      if (audioEnabled) {
+        if (roundIdx === ROUNDS.length - 1) {
+          narrate(simulationCompleteNarration(2), true);
+        } else {
+          narrate(playCorrectNarration(roundIdx + 1), true);
+        }
+      }
+    } else {
+      sounds.wrong();
+      setFeedbackMsg({
+        ok: false,
+        text: `Compare carefully: ${stallA.name} made $${profitA} profit, while ${stallB.name} made $${stallB.profit} profit.`
+      });
+      if (audioEnabled) narrate(playWrongNarration(roundIdx), true);
+    }
+  };
+
+  const handleNext = () => {
+    playClickSound();
+    if (roundIdx < ROUNDS.length - 1) {
+      setRoundIdx((i) => i + 1);
+    } else {
+      onComplete?.(score);
+      if (isLastStation) {
+        setMissionFinished(true);
+        setFeedbackMsg({ ok: true, text: '🎉 Station C Complete! Ready for the Play Worlds!' });
+      } else {
+        onNextStation?.();
+      }
+    }
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', flex: 1, minHeight: 0, gap: 8, overflow: 'hidden' }}>
-      {/* Header & Story */}
-      <div style={{
-        padding: '10px 16px', borderRadius: 14, fontSize: '1.05rem', lineHeight: 1.45,
-        background: scene.bgColor, border: `1px solid ${scene.borderColor}`, color: 'rgba(255,255,255,0.9)',
-        display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12,
-      }}>
-        <div>
-          <strong style={{ color: scene.accentColor, fontSize: '1.2rem', marginRight: 8 }}>{scene.emoji} {scene.title}</strong>
-          <span>— {scene.story}</span>
+    <div className="w-full h-full flex flex-col justify-between gap-2 text-white select-none overflow-hidden">
+      {/* Top Scenario Banner */}
+      <div className="bg-[#120728]/95 border border-amber-400/35 rounded-2xl px-3 py-2 flex items-center justify-between gap-3 shrink-0">
+        <div className="min-w-0">
+          <span className="font-display font-black text-xs sm:text-sm text-amber-300 mr-2">
+            {stallA.emoji} {round.title}
+          </span>
+          <span className="text-[11px] sm:text-xs text-slate-200 font-semibold">
+            Step 1: Hit Stall A’s exact profit target (${stallA.targetProfit}). Step 2: Compare both stalls!
+          </span>
         </div>
-        <div style={{ display: 'flex', gap: 12, flexShrink: 0, fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.05rem', color: scene.accentColor }}>
-          <span>💰 {sceneIdx + 1}/{SCENARIOS.length}</span>
+        <div className="flex items-center gap-2 shrink-0 font-display font-black text-xs bg-amber-400/15 border border-amber-400/40 px-2.5 py-1 rounded-full text-amber-300">
+          <span>Bazaar {roundIdx + 1}/{ROUNDS.length}</span>
           <span>⭐ {score}</span>
         </div>
       </div>
 
-      {/* Live dashboard — 3 value cards */}
-      <div style={{
-        display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'center',
-        padding: '8px 14px', borderRadius: 12,
-        background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)',
-      }}>
-        {/* Revenue */}
-        <div style={{
-          flex: '1 1 120px', maxWidth: 190, padding: '8px 12px', borderRadius: 12, textAlign: 'center',
-          background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.12)',
-        }}>
-          <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.85rem', color: 'rgba(255,255,255,0.6)' }}>💵 Revenue (${price}×{qty})</div>
-          <div style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '1.35rem', color: '#fff' }}>${revenue}</div>
+      {/* Main 2-Column Bazaar View */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 flex-1 min-h-0 overflow-hidden">
+        {/* Left: Stall Artwork + Supply Receipt (4 cols) */}
+        <div className="md:col-span-4 bg-[#120728]/95 border border-purple-400/30 rounded-2xl p-2 flex flex-col justify-between gap-2 min-h-0 overflow-hidden">
+          <div className="relative rounded-xl overflow-hidden border border-white/15 flex-1 min-h-[100px] bg-black/40">
+            <img
+              src={stallA.image}
+              alt={stallA.name}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute bottom-1.5 left-1.5 right-1.5 bg-black/75 backdrop-blur-sm rounded-lg px-2 py-1 text-[10px] font-bold text-amber-200 border border-amber-400/30">
+              🧾 Supplies: {stallA.supplies} = ${stallA.fixedCost}
+            </div>
+          </div>
+
+          <div className="bg-[#0b041c] border border-white/15 rounded-xl p-2 text-[11px] text-slate-200 font-semibold leading-snug shrink-0">
+            <span className="text-cyan-300 font-black block">💡 Missing Revenue Formula:</span>
+            <span>Target Revenue = Profit (${stallA.targetProfit}) + Cost (${stallA.fixedCost}) = <strong className="text-amber-300">${targetRev}</strong></span>
+          </div>
         </div>
-        <div style={{ fontSize: '1.4rem', fontWeight: 900, color: 'rgba(255,255,255,0.4)' }}>−</div>
-        {/* Cost */}
-        <div style={{
-          flex: '1 1 120px', maxWidth: 190, padding: '8px 12px', borderRadius: 12, textAlign: 'center',
-          background: 'rgba(255,82,82,0.08)', border: '1px solid rgba(255,82,82,0.2)',
-        }}>
-          <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.85rem', color: 'rgba(255,255,255,0.6)' }}>🧾 Fixed Cost</div>
-          <div style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '1.35rem', color: '#ff8a80' }}>${scene.fixedCost}</div>
-        </div>
-        <div style={{ fontSize: '1.4rem', fontWeight: 900, color: 'rgba(255,255,255,0.4)' }}>=</div>
-        {/* Profit */}
-        <div style={{
-          flex: '1 1 120px', maxWidth: 190, padding: '8px 12px', borderRadius: 12, textAlign: 'center',
-          background: isExact && locked ? 'rgba(0,230,118,0.14)' : 'rgba(255,255,255,0.05)',
-          border: `1.5px solid ${isExact && locked ? 'rgba(0,230,118,0.5)' : scene.accentColor}`,
-        }}>
-          <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.85rem', color: 'rgba(255,255,255,0.6)' }}>🏆 Profit (Goal: ${scene.targetProfit})</div>
-          <div style={{
-            fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '1.35rem',
-            color: isExact ? '#00e676' : profit < 0 ? '#ff5252' : scene.accentColor,
-          }}>
-            ${profit} {isExact ? '✓' : ''}
+
+        {/* Right: Step 1 Pricing Controls + Step 2 Stall Comparison (8 cols) */}
+        <div className="md:col-span-8 bg-[#120728]/95 border border-purple-400/30 rounded-2xl p-2.5 flex flex-col justify-between gap-2 min-h-0 overflow-hidden">
+          {/* Live Ledger */}
+          <div className="grid grid-cols-3 gap-2 shrink-0">
+            <div className="bg-white/5 border border-white/15 rounded-xl p-1.5 text-center">
+              <span className="text-[10px] text-slate-300 font-bold block">💵 Revenue (${price}×{qty})</span>
+              <span className="font-mono font-black text-base text-white">${revenueA}</span>
+            </div>
+            <div className="bg-rose-950/40 border border-rose-400/30 rounded-xl p-1.5 text-center">
+              <span className="text-[10px] text-slate-300 font-bold block">🧾 Fixed Cost</span>
+              <span className="font-mono font-black text-base text-rose-300">−${stallA.fixedCost}</span>
+            </div>
+            <div className={`border rounded-xl p-1.5 text-center ${
+              isProfitExact ? 'bg-emerald-950/50 border-emerald-400' : 'bg-amber-950/30 border-amber-400/40'
+            }`}>
+              <span className="text-[10px] text-slate-300 font-bold block">🏆 Profit (Goal: ${stallA.targetProfit})</span>
+              <span className={`font-mono font-black text-base ${
+                isProfitExact ? 'text-emerald-300' : profitA < 0 ? 'text-rose-400' : 'text-amber-300'
+              }`}>
+                ${profitA} {isProfitExact ? '✓' : ''}
+              </span>
+            </div>
+          </div>
+
+          {/* Step 1 Steppers */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 shrink-0">
+            <MiniStepper
+              label="Price per Item"
+              value={price}
+              min={stallA.priceMin}
+              max={stallA.priceMax}
+              prefix="$"
+              onChange={(v) => {
+                playClickSound();
+                setFeedbackMsg(null);
+                setPrice(v);
+              }}
+              disabled={step1Done}
+            />
+            <MiniStepper
+              label={`Qty (${stallA.unitName})`}
+              value={qty}
+              min={stallA.qtyMin}
+              max={stallA.qtyMax}
+              onChange={(v) => {
+                playClickSound();
+                setFeedbackMsg(null);
+                setQty(v);
+              }}
+              disabled={step1Done}
+            />
+          </div>
+
+          {/* Step 2: Compare Two Market Stalls */}
+          <div className={`rounded-xl border p-2 flex flex-col gap-1.5 transition-all ${
+            step1Done ? 'bg-[#1a0e42] border-cyan-400/50' : 'bg-black/25 border-white/10 opacity-60'
+          }`}>
+            <div className="flex items-center justify-between text-[11px] font-display font-black">
+              <span className="text-cyan-300">
+                Step 2: Which market stall made the BIGGER profit?
+              </span>
+              {!step1Done && <span className="text-slate-400">🔒 Complete Step 1 first</span>}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                disabled={!step1Done || roundDone}
+                onClick={() => handlePickWinner('A')}
+                className={`p-2 rounded-xl border-2 text-left transition cursor-pointer disabled:cursor-not-allowed ${
+                  pickedWinner === 'A'
+                    ? round.winner === 'A'
+                      ? 'border-emerald-400 bg-emerald-950/70'
+                      : 'border-rose-400 bg-rose-950/70'
+                    : 'border-white/15 bg-white/5 hover:border-amber-400'
+                }`}
+              >
+                <div className="flex items-center justify-between font-display font-black text-xs text-white">
+                  <span>{stallA.emoji} {stallA.name}</span>
+                  <span className="text-amber-300">${profitA}</span>
+                </div>
+                <span className="text-[10px] text-slate-300 block">
+                  Rev ${revenueA} − Cost ${stallA.fixedCost}
+                </span>
+              </button>
+
+              <button
+                disabled={!step1Done || roundDone}
+                onClick={() => handlePickWinner('B')}
+                className={`p-2 rounded-xl border-2 text-left transition cursor-pointer disabled:cursor-not-allowed ${
+                  pickedWinner === 'B'
+                    ? round.winner === 'B'
+                      ? 'border-emerald-400 bg-emerald-950/70'
+                      : 'border-rose-400 bg-rose-950/70'
+                    : 'border-white/15 bg-white/5 hover:border-amber-400'
+                }`}
+              >
+                <div className="flex items-center justify-between font-display font-black text-xs text-white">
+                  <span>{stallB.emoji} {stallB.name}</span>
+                  <span className="text-amber-300">${stallB.profit}</span>
+                </div>
+                <span className="text-[10px] text-slate-300 block">
+                  {stallB.detail} = ${stallB.revenue} − Cost ${stallB.cost}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Profit target bar */}
-      <div style={{ padding: '6px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.95rem', color: 'rgba(255,255,255,0.6)' }}>
-          <span>Profit Progress</span>
-          <span style={{ color: isExact ? '#00e676' : scene.accentColor, fontSize: '1rem' }}>
-            ${profit} / ${scene.targetProfit} target {isExact ? '✓ Goal Reached!' : ''}
-          </span>
-        </div>
-        <div style={{ height: 10, borderRadius: 99, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
-          <motion.div
-            animate={{ width: `${profitPercent}%` }}
-            transition={{ type: 'spring', stiffness: 200, damping: 20 }}
-            style={{
-              height: '100%', borderRadius: 99,
-              background: isExact
-                ? 'linear-gradient(90deg, #00e676, #69f0ae)'
-                : isOver
-                  ? 'linear-gradient(90deg, #ff5252, #ff8a80)'
-                  : `linear-gradient(90deg, ${scene.accentColor}, rgba(255,255,255,0.3))`,
-            }}
-          />
-        </div>
-      </div>
+      {/* Bottom Action Bar */}
+      <div className="bg-[#120728]/95 border border-purple-400/30 rounded-2xl px-3 py-2 flex items-center justify-between gap-3 shrink-0">
+        <span className={`text-xs font-extrabold ${feedbackMsg ? (feedbackMsg.ok ? 'text-emerald-300' : 'text-rose-300') : 'text-slate-300'}`}>
+          {feedbackMsg
+            ? feedbackMsg.text
+            : !step1Done
+            ? `Adjust Price & Qty until Stall A's Profit = $${stallA.targetProfit}.`
+            : 'Tap Stall A or Stall B above to pick the bigger profit!'}
+        </span>
 
-      {/* Controls: 2 side-by-side Steppers */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <Stepper
-          label={scene.priceLabel} value={price}
-          min={scene.priceRange[0]} max={scene.priceRange[1]}
-          unit="$" onChange={changePrice}
-          disabled={locked} color={scene.accentColor} emoji="💲"
-        />
-        <Stepper
-          label={scene.qtyLabel} value={qty}
-          min={scene.qtyRange[0]} max={scene.qtyRange[1]}
-          unit="" onChange={changeQty}
-          disabled={locked} color={scene.accentColor} emoji={scene.itemEmoji}
-        />
-      </div>
-
-      {/* Feedback */}
-      <AnimatePresence>
-        {showResult && !isExact && !locked && (
-          <motion.div
-            initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-            style={{
-              padding: '8px 12px', borderRadius: 10, textAlign: 'center',
-              background: 'rgba(255,152,0,0.12)', border: '1px solid rgba(255,152,0,0.3)',
-              fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1rem',
-            }}
+        {!step1Done ? (
+          <button
+            onClick={handleCheckProfit}
+            className="btn-gold font-display font-black text-xs sm:text-sm py-1.5 px-5 rounded-full cursor-pointer shrink-0"
           >
-            {profit < 0
-              ? `🔴 You're losing $${Math.abs(profit)}! Raise the price or sell more.`
-              : isOver
-                ? `🟡 Profit is $${profit} — too high! Try lowering the price or selling fewer.`
-                : `🟡 Profit is $${profit} — need $${scene.targetProfit}. Try adjusting!`}
-          </motion.div>
-        )}
-        {locked && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
-            style={{
-              padding: '8px 14px', borderRadius: 12, textAlign: 'center',
-              background: 'rgba(0,230,118,0.14)', border: '1.5px solid rgba(0,230,118,0.4)',
-              fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.15rem', color: '#00e676',
-            }}
+            {isProfitExact ? '✓ Lock Stall A Plan!' : 'Check Profit'}
+          </button>
+        ) : missionFinished ? (
+          <button
+            onClick={() => onNextStation?.()}
+            className="btn-gold font-display font-black text-xs sm:text-sm py-1.5 px-5 rounded-full cursor-pointer shrink-0"
           >
-            🎉 Business success! ${price} × {qty} − ${scene.fixedCost} = ${scene.targetProfit} profit!
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Buttons */}
-      <div style={{ marginTop: 'auto', paddingTop: 4, flexShrink: 0, display: 'flex', gap: 8 }}>
-        {!locked ? (
-          <Button variant="primary" size="md" onClick={tryIt} style={{ flex: 1, fontSize: '1.1rem', fontWeight: 800 }}>
-            {isExact ? '💰 Open for Business — Perfect!' : '💰 Try This Plan'}
-          </Button>
+            Go to Play Phase! →
+          </button>
+        ) : roundDone ? (
+          <button
+            onClick={handleNext}
+            className="btn-gold font-display font-black text-xs sm:text-sm py-1.5 px-5 rounded-full cursor-pointer shrink-0"
+          >
+            {roundIdx === ROUNDS.length - 1 ? 'Complete Station C ✓' : 'Next Stall →'}
+          </button>
         ) : (
-          <Button variant="primary" size="md" onClick={nextScene} style={{ flex: 1, fontSize: '1.1rem', fontWeight: 800 }}>
-            {sceneIdx + 1 >= SCENARIOS.length ? 'Finish Mission ⭐' : 'Next Business →'}
-          </Button>
+          <span className="text-xs font-bold text-amber-300 shrink-0">👆 Select Stall A or B</span>
         )}
       </div>
     </div>

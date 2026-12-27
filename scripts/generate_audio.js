@@ -1,10 +1,10 @@
 // scripts/generate_audio.js
 //
-// Pre-generates all known narration phrases as .mp3 files into
-// public/assets/audio/ and writes src/utils/audioMap.js.
+// Pre-generates all narration phrases using Alice's ElevenLabs voice (Xb7hH8MSUJpSbSDYk0k2)
+// into public/assets/audio/ and writes src/utils/audioMap.js.
 //
 // Usage: npm run generate-audio
-// Requires: VITE_ELEVENLABS_API_KEY in .env.local
+// Requires: VITE_ELEVENLABS_API_KEY in environment or .env.local
 
 import fs from 'fs';
 import path from 'path';
@@ -12,7 +12,6 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// ── Load .env.local ────────────────────────────────────────────────────────
 function loadEnv() {
   const envPath = path.join(__dirname, '..', '.env.local');
   if (!fs.existsSync(envPath)) return;
@@ -27,15 +26,10 @@ function loadEnv() {
 loadEnv();
 
 const API_KEY = process.env.VITE_ELEVENLABS_API_KEY;
-if (!API_KEY) {
-  console.error('❌  VITE_ELEVENLABS_API_KEY not set in .env.local');
-  process.exit(1);
-}
-
-const VOICE_ID = 'Xb7hH8MSUJpSbSDYk0k2';
+const VOICE_ID = 'Xb7hH8MSUJpSbSDYk0k2'; // Alice
 const VOICE_MODEL = 'eleven_multilingual_v2';
 const AUDIO_DIR = path.join(__dirname, '..', 'public', 'assets', 'audio');
-const MAP_PATH  = path.join(__dirname, '..', 'src', 'utils', 'audioMap.js');
+const MAP_PATH = path.join(__dirname, '..', 'src', 'utils', 'audioMap.js');
 
 const VOICE_SETTINGS = {
   statement:     { stability: 0.65, similarity_boost: 0.80, style: 0.30 },
@@ -47,17 +41,11 @@ const VOICE_SETTINGS = {
   instruction:   { stability: 0.65, similarity_boost: 0.80, style: 0.30 },
 };
 
-// ── Phrases to pre-generate ────────────────────────────────────────────────
-// Every string here must exactly match the text passed to playNarration()
-// in src/utils/narration.js, so audioMap.js lookups succeed at runtime.
-// Generated from the segments actually fired by the app — keep this in
-// sync whenever narration.js changes. Units are always spelled out in full
-// ("centimeters", "square centimeters", "cubic centimeters") — never "cm",
-// "cm²", "cm³", or "g" — so narration reads naturally instead of stumbling
-// over symbols or abbreviations.
 const phrases = [
-  // WONDER — narrated text is built from each WONDER_QUESTIONS entry
-  // (question + subtext), with symbols and units spelled out in full for speech.
+  // INTRO
+  { text: "Let's join the Mystery Value Squad and crack the case of the missing number!", style: 'encouragement' },
+
+  // WONDER
   { text: "Hmm, I wonder! Maya bought 3 apples for a total of 6 dollars, but the price tag for one apple is smudged. If 2 apples cost 2 dollars and 2 dollars, what did the third apple cost?", style: 'encouragement' },
   { text: "If you know the total and some of the parts, you can always find the part that is missing!", style: 'thinking' },
   { text: "Hmm, I wonder! If n + 5 = 12, what number does n stand for?", style: 'encouragement' },
@@ -66,33 +54,39 @@ const phrases = [
   { text: "Missing time, missing speed, or missing distance — the same fact family solves them all!", style: 'thinking' },
   { text: "Hmm, I wonder! A recipe needs 2 cups of flour to make 12 cupcakes. How many cups of flour do you need to make 24 cupcakes?", style: 'encouragement' },
   { text: "Ratio tables scale up (or down) by the same factor on both sides!", style: 'thinking' },
-  { text: "Hmm, I wonder! Why do detectives and mathematicians need to find missing values in everyday life?", style: 'encouragement' },
+  { text: "Hmm, I wonder! Why do detectives — and mathematicians — need to find \"missing values\" in everyday life?", style: 'encouragement' },
   { text: "From smudged receipts to rocket launches, knowing how to find an unknown is a superpower!", style: 'thinking' },
-  // STORY — Maya & Zayn's Mystery Value Squad
-  { text: "Maya found a torn receipt on the sidewalk: 3 grocery items add up to 18 dollars in total, but one price is smudged out and unreadable! Zayn thinks it's unsolvable — how can you know a number that isn't even written down?", style: 'statement' },
-  { text: "Vex the fox popped out of a mailbox with the squad's first tool: the Balance Trick. Whatever total you're missing a piece of, just subtract the parts you know — what's left over is the missing value! On the receipt, two items cost 5 dollars and 7 dollars, and the total was 18 dollars. So 18 dollars minus 5 dollars minus 7 dollars leaves exactly 6 dollars for the smudged price.", style: 'statement' },
-  { text: "Missing values hide everywhere once you start looking, said Vex. A shopper works out a smudged price by subtracting what they know. A rocket engineer works out a missing flight time using speed and distance. A market-stall owner works out a missing cost using profit and revenue. Every single time, the trick is the same: use what you know to work backwards to what you don't.", style: 'statement' },
-  { text: "With the smudged price solved, Maya and Zayn grabbed their notebooks and Vex hopped onto Maya's shoulder. Three brand-new missing-value mysteries were waiting. Time to put the Balance Trick to work! Your turn now!", style: 'celebration' },
-  // SIMULATE
-  { text: "Mission one — Shopping Mission! Fill the cart with items so the total matches the target. Let's go!", style: 'statement' },
-  { text: "Mission two — Space Mission! Choose the speed and flight time so the rocket covers exactly the target distance.", style: 'statement' },
-  { text: "Final mission — Business Mission! Compare two market stalls and spot which one made the bigger profit. You've got this!", style: 'statement' },
-  // PRACTICE — correct / wrong feedback
+
+  // STORY (3 Sections: A, B, C)
+  { text: "Section A: The Torn Receipt Mystery. Maya found a torn receipt on the sidewalk: 3 grocery items add up to 18 dollars in total, and two prices, 5 dollars and 7 dollars, are clear, while the third price is smudged out!", style: 'statement' },
+  { text: "Use Vex's Balance Trick: subtract the parts you know from the total. 18 dollars minus 5 dollars minus 7 dollars leaves 6 dollars!", style: 'emphasis' },
+  { text: "Section B: Rocket Speed, Time, and Distance. At Space Mission Control, engineers use the fact family: Distance equals Speed times Time. A rocket flying at 600 miles per hour needs to cover 2400 miles.", style: 'statement' },
+  { text: "Work backwards with division: 2400 divided by 600 equals 4 hours!", style: 'emphasis' },
+  { text: "Section C: Market Stall Profit and Costs. At the School Market Bazaar, stall owners track Profit equals Revenue minus Cost. A lemonade stand sells 10 cups at 3 dollars each for 30 dollars revenue, and wants 18 dollars profit.", style: 'statement' },
+  { text: "Subtract backwards to find the missing supply cost: 30 dollars minus 18 dollars equals 12 dollars! Now you are ready for the Simulation Lab!", style: 'celebration' },
+
+  // SIMULATE (3 Stations: A, B, C)
+  { text: "Welcome to Station A: Shopping Mission! Check the torn receipt, subtract what you know from the total, and select the matching items from the store shelf.", style: 'statement' },
+  { text: "Station A complete! Subtracting what you know from the total always reveals the missing price.", style: 'celebration' },
+  { text: "Welcome to Station B: Space Mission! Use the Distance, Speed, and Time fact family to set the missing flight value and launch the rocket.", style: 'statement' },
+  { text: "Station B complete! Division undoes multiplication to find missing speed or flight time.", style: 'celebration' },
+  { text: "Welcome to Station C: Business Mission! Balance price, items sold, and supply cost at the market stall to hit the target profit.", style: 'statement' },
+  { text: "Station C complete! You balanced revenue, cost, and profit like a real market stall owner.", style: 'celebration' },
+
+  // PRACTICE
   { text: "Excellent! You found it!", style: 'encouragement' },
   { text: "Brilliant! Keep going!", style: 'encouragement' },
   { text: "That's exactly right! Well done!", style: 'encouragement' },
   { text: "Not quite, but good try! Remember, use what you know to work out what's missing.", style: 'thinking' },
   { text: "Almost! Double-check your addition, subtraction, or division and try again.", style: 'thinking' },
-  // PRACTICE — Boss Battle
   { text: "The Boss Battle begins! Answer the questions correctly to defeat the boss and claim your Missing Value Master trophy!", style: 'emphasis' },
   { text: "You defeated the boss! The Golden Balance Trophy is yours!", style: 'celebration' },
-  // INTRO / reserved — not currently narrated on-screen, but pre-generated
-  // for future use (e.g. if IntroScreen narration is wired in later).
-  { text: "Let's join the Mystery Value Squad and crack the case of the missing number!", style: 'encouragement' },
+
+  // REFLECT
+  { text: "Reflect Phase! Answer the three debrief questions and share your thinking with Vex the Fox.", style: 'statement' },
+  { text: "Congratulations! You completed the Missing Values adventure and mastered equations, fact families, and ratio tables!", style: 'celebration' },
 ];
 
-
-// ── Helpers ───────────────────────────────────────────────────────────────
 function slugify(text) {
   return text
     .toLowerCase()
@@ -100,22 +94,6 @@ function slugify(text) {
     .trim()
     .replace(/\s+/g, '_')
     .slice(0, 55);
-}
-
-// ── CLI args ──────────────────────────────────────────────────────────────
-// node scripts/generate_audio.js --index 4
-// node scripts/generate_audio.js --text "Hello there!" --style celebration
-// node scripts/generate_audio.js --list                (show all phrases + indices)
-function parseArgs() {
-  const args = process.argv.slice(2);
-  const out = {};
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--index') out.index = parseInt(args[++i], 10);
-    if (args[i] === '--text') out.text = args[++i];
-    if (args[i] === '--style') out.style = args[++i];
-    if (args[i] === '--list') out.list = true;
-  }
-  return out;
 }
 
 async function generateAudio(text, style) {
@@ -133,57 +111,43 @@ async function generateAudio(text, style) {
   return Buffer.from(buf);
 }
 
-// ── Main ──────────────────────────────────────────────────────────────────
 (async () => {
   fs.mkdirSync(AUDIO_DIR, { recursive: true });
-  const { index, text: cliText, style: cliStyle, list } = parseArgs();
 
-  if (list) {
-    phrases.forEach((p, i) => console.log(`[${i}] (${p.style}) ${p.text.slice(0, 70)}…`));
-    return;
-  }
-
-  if (cliText) {
-    const style = cliStyle || 'statement';
-    const filename = `audio_${slugify(cliText)}.mp3`;
-    const filePath = path.join(AUDIO_DIR, filename);
-    console.log(`🎙  Generating single statement (${style}): "${cliText.slice(0, 60)}…"`);
-    const buf = await generateAudio(cliText, style);
-    fs.writeFileSync(filePath, buf);
-    console.log(`✅  Saved: public/assets/audio/${filename}`);
-    return;
-  }
-
-  if (Number.isInteger(index)) {
-    const phrase = phrases[index];
-    if (!phrase) {
-      console.error(`❌  No phrase at index ${index}. Run with --list to see valid indices.`);
-      return;
+  // Load existing audioMap so already-generated files (like Wonder/Practice) are preserved
+  let existingMap = {};
+  if (fs.existsSync(MAP_PATH)) {
+    try {
+      const content = fs.readFileSync(MAP_PATH, 'utf-8');
+      const m = content.match(/export const audioMap = (\{[\s\S]*?\});/);
+      if (m) existingMap = eval(`(${m[1]})`);
+    } catch {
+      existingMap = {};
     }
-    const filename = `audio_${slugify(phrase.text)}_${index}.mp3`;
-    const filePath = path.join(AUDIO_DIR, filename);
-    console.log(`🎙  Generating [${index}] ${phrase.style}: "${phrase.text.slice(0, 60)}…"`);
-    const buf = await generateAudio(phrase.text, phrase.style);
-    fs.writeFileSync(filePath, buf);
-    console.log(`✅  Saved: public/assets/audio/${filename}`);
-    console.log(`ℹ️   This single run does NOT rewrite audioMap.js — run without flags to regenerate the full map.`);
-    return;
   }
 
-  // No flags: full batch generation
   const audioMapEntries = [];
   let generated = 0;
 
   for (let i = 0; i < phrases.length; i++) {
     const { text, style } = phrases[i];
+    const existingRel = existingMap[text];
+    if (existingRel && fs.existsSync(path.join(__dirname, '..', 'public', existingRel))) {
+      audioMapEntries.push([text, existingRel]);
+      continue;
+    }
+
     const filename = `audio_${slugify(text)}_${i}.mp3`;
     const filePath = path.join(AUDIO_DIR, filename);
     const assetPath = `assets/audio/${filename}`;
 
-    audioMapEntries.push([text, assetPath]);
+    if (fs.existsSync(filePath) && fs.statSync(filePath).size > 500) {
+      audioMapEntries.push([text, assetPath]);
+      continue;
+    }
 
-    if (fs.existsSync(filePath)) {
-      console.log(`⏭  Skipping (exists): ${filename}`);
+    if (!API_KEY) {
+      console.warn(`⚠️  Missing VITE_ELEVENLABS_API_KEY — skipping generation for: "${text.slice(0, 48)}..."`);
       continue;
     }
 
@@ -191,11 +155,20 @@ async function generateAudio(text, style) {
       process.stdout.write(`🎙  Generating [${i + 1}/${phrases.length}] ${style}: "${text.slice(0, 48)}…" `);
       const buf = await generateAudio(text, style);
       fs.writeFileSync(filePath, buf);
+      audioMapEntries.push([text, assetPath]);
       console.log(`✓ ${filename}`);
       generated++;
       await new Promise((r) => setTimeout(r, 400));
     } catch (err) {
       console.error(`\n❌  Failed: ${err.message}`);
+    }
+  }
+
+  // Keep any extra existing mappings that are still present on disk
+  const seen = new Set(audioMapEntries.map(([t]) => t));
+  for (const [t, p] of Object.entries(existingMap)) {
+    if (!seen.has(t) && fs.existsSync(path.join(__dirname, '..', 'public', p))) {
+      audioMapEntries.push([t, p]);
     }
   }
 
@@ -208,6 +181,5 @@ ${audioMapEntries.map(([text, p]) => `  ${JSON.stringify(text)}: ${JSON.stringif
 };
 `;
   fs.writeFileSync(MAP_PATH, mapContent);
-
   console.log(`\n✅  Done. Generated ${generated} new files. audioMap.js updated (${audioMapEntries.length} entries).`);
 })();

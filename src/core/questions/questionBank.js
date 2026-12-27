@@ -368,13 +368,20 @@ function genQ4(id, worldId, diff) {
 
   let questionText, hint1, hint2, explanation;
   if (missingSide === 'right') {
-    const goVerb = r.yQuantifier === 'many' ? 'go' : 'goes';
-    questionText = `At the ${world.name} ${ctx.emoji}, ${x1Str} go with ${y1Str}. Using the same rate, how ${r.yQuantifier} ${r.yLabel.toLowerCase()} ${goVerb} with ${x2Str}?`;
+    if (r.yIsMoney) {
+      questionText = `At the ${world.name} ${ctx.emoji}, ${x1Str} cost ${y1Str}. Using the same rate, what is the ${r.yLabel.toLowerCase()} for ${x2Str}?`;
+    } else {
+      questionText = `At the ${world.name} ${ctx.emoji}, ${x1Str} pair with ${y1Str}. Using the same rate, how many ${r.yLabel.toLowerCase()} pair with ${x2Str}?`;
+    }
     hint1 = `Find the scale factor between the two rows of ${r.xLabel.toLowerCase()} first.`;
     hint2 = `${r.baseX} × ${k} = ${x2}, so multiply ${r.yLabel.toLowerCase()} by ${k} too: ${r.baseY} × ${k} = ?`;
     explanation = `The scale factor is ${k} (since ${r.baseX} × ${k} = ${x2}). So ${r.yLabel.toLowerCase()} scales the same way: ${r.baseY} × ${k} = ${y2Str}.`;
   } else {
-    questionText = `At the ${world.name} ${ctx.emoji}, ${x1Str} go with ${y1Str}. Using the same rate, how many ${r.xLabel.toLowerCase()} would you need for ${y2Str}?`;
+    if (r.yIsMoney) {
+      questionText = `At the ${world.name} ${ctx.emoji}, ${x1Str} cost ${y1Str}. Using the same rate, how many ${r.xLabel.toLowerCase()} go with ${y2Str}?`;
+    } else {
+      questionText = `At the ${world.name} ${ctx.emoji}, ${x1Str} pair with ${y1Str}. Using the same rate, how many ${r.xLabel.toLowerCase()} go with ${y2Str}?`;
+    }
     hint1 = `Find the scale factor between the two rows of ${r.yLabel.toLowerCase()} first.`;
     hint2 = `${r.baseY} × ${k} = ${y2}, so multiply ${r.xLabel.toLowerCase()} by ${k} too: ${r.baseX} × ${k} = ?`;
     explanation = `The scale factor is ${k} (since ${r.baseY} × ${k} = ${y2}). So ${r.xLabel.toLowerCase()} scales the same way: ${r.baseX} × ${k} = ${x2Str}.`;
@@ -471,8 +478,8 @@ function genQ6(id, worldId, diff) {
 
   const fmt = (v) => fmtVal(v, ctx.addIsMoney, ctx.addSuffix);
   const compareMeans = {
-    labelA: ctx.compareA, valuesA: knownA.map(fmt),
-    labelB: ctx.compareB, valuesB: knownB.map(fmt),
+    labelA: ctx.compareA, valuesA: knownA.map(fmt), totalA: fmt(totalA),
+    labelB: ctx.compareB, valuesB: knownB.map(fmt), totalB: fmt(totalB),
     unit: '',
   };
 
@@ -573,7 +580,8 @@ function genQ8(id, worldId, diff) {
     const correctMissing = vals[missingIdx];
     const known = vals.filter((_, i) => i !== missingIdx);
     const isTrue = Math.random() < 0.5;
-    const claimed = isTrue ? correctMissing : correctMissing + pick([2, -2, 3, -3, 4]);
+    const validOffsets = [2, -2, 3, -3, 4].filter((o) => correctMissing + o >= 1);
+    const claimed = isTrue ? correctMissing : correctMissing + pick(validOffsets);
     const fmt = (v) => fmtVal(v, ctx.addIsMoney, ctx.addSuffix);
     return {
       id, type: 'true_false_missing_value', world: worldId, difficulty: diff,
@@ -616,6 +624,7 @@ function genQ9(id, worldId, diff) {
   const totalGoal = startingAmount + requiredFromRate;
 
   const rateStr = fmtVal(rate, ctx.rateIsMoney, ctx.rateSuffix);
+  const rateGainStr = fmtVal(rate, ctx.totalIsMoney, ctx.totalSuffix);
   const startStr = fmtVal(startingAmount, ctx.totalIsMoney, ctx.totalSuffix);
   const goalStr = fmtVal(totalGoal, ctx.totalIsMoney, ctx.totalSuffix);
 
@@ -623,11 +632,11 @@ function genQ9(id, worldId, diff) {
     id, type: 'word_problem_missing_value', world: worldId, difficulty: diff,
     rate, neededQty, startingAmount, totalGoal,
     missingSlot: 'neededQty',
-    questionText: `${ctx.emoji} ${name} wants to reach ${ctx.wordGoalNoun} at the ${world.name} — a ${ctx.totalLabel.toLowerCase()} of ${goalStr}. So far, ${name} has ${startStr}, and gains ${rateStr} for every extra ${ctx.qtyUnitName}. How many more ${ctx.qtyUnitNamePlural} does ${name} need?`,
+    questionText: `${ctx.emoji} ${name} wants to reach ${ctx.wordGoalNoun} in ${world.name} — a ${ctx.totalLabel.toLowerCase()} of ${goalStr}. So far, ${name} has ${startStr}, and gains ${rateGainStr} for every extra ${ctx.qtyUnitName}. How many more ${ctx.qtyUnitNamePlural} does ${name} need?`,
     visual: 'sentence',
-    hint1: `First find how much more is needed in total, then divide by the rate.`,
-    hint2: `${goalStr} − ${startStr} = ${fmtVal(requiredFromRate, ctx.totalIsMoney, ctx.totalSuffix)}. ${fmtVal(requiredFromRate, ctx.totalIsMoney, ctx.totalSuffix)} ÷ ${rateStr} = ?`,
-    explanation: `Still needed = ${goalStr} − ${startStr} = ${fmtVal(requiredFromRate, ctx.totalIsMoney, ctx.totalSuffix)}. ${fmtVal(requiredFromRate, ctx.totalIsMoney, ctx.totalSuffix)} ÷ ${rateStr} = ${neededQty} more ${ctx.qtyUnitNamePlural}.`,
+    hint1: `First find how much more is needed in total, then divide by the rate (${rateStr}).`,
+    hint2: `${goalStr} − ${startStr} = ${fmtVal(requiredFromRate, ctx.totalIsMoney, ctx.totalSuffix)}. ${fmtVal(requiredFromRate, ctx.totalIsMoney, ctx.totalSuffix)} ÷ ${rate} = ?`,
+    explanation: `Still needed = ${goalStr} − ${startStr} = ${fmtVal(requiredFromRate, ctx.totalIsMoney, ctx.totalSuffix)}. Dividing by ${rate} gives ${neededQty} more ${ctx.qtyUnitNamePlural}.`,
     ...fmtPlainOpts(numOptsAround(neededQty, diff), neededQty),
   };
 }

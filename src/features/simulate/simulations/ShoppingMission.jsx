@@ -1,277 +1,462 @@
 // src/features/simulate/simulations/ShoppingMission.jsx
-// 🛒 Section A — Grocery Store Simulator
-// Kids drag items off shelves into a shopping cart. A running total
-// updates live. The goal is to fill the cart to EXACTLY the budget.
-// Fully interactive — tap items to add/remove, watch the cart fill up.
+// Station A — Torn Receipt & Illustrated Store Shelf (Grade 6 Missing Values)
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import Button from '../../../components/Button.jsx';
-import { sounds } from '../../../utils/audio.js';
+import { playClickSound, playCorrectChime, narrate, sounds } from '../../../utils/audio.js';
+import { playCorrectNarration, playWrongNarration, simulationCompleteNarration } from '../../../utils/narration.js';
+
+// High-quality generated 3D product illustrations + matching radial-shaded vector art
+function StoreItemGraphic({ item }) {
+  if (item.img) {
+    return (
+      <img
+        src={item.img}
+        alt={item.name}
+        className="w-12 h-12 sm:w-14 sm:h-14 object-cover rounded-xl border border-amber-300/30 shadow-md shrink-0"
+      />
+    );
+  }
+
+  // Matching deep-indigo studio-lit SVG artwork for additional shelf items
+  const art = {
+    grapes: (
+      <g>
+        <path d="M32 13 C34 9, 41 10, 42 14 C37 15, 34 15, 32 13 Z" fill="#4ade80" />
+        <rect x="30" y="9" width="3" height="8" rx="1.5" fill="#78350f" />
+        {[
+          [24, 23], [32, 22], [40, 23],
+          [21, 31], [29, 31], [37, 31], [43, 31],
+          [25, 39], [33, 39], [39, 39],
+          [29, 47], [35, 47],
+          [32, 53]
+        ].map(([cx, cy], idx) => (
+          <g key={idx}>
+            <circle cx={cx} cy={cy} r="5.5" fill="url(#grapeGrad)" stroke="#4c1d95" strokeWidth="0.8" />
+            <circle cx={cx - 1.5} cy={cy - 1.5} r="1.4" fill="#f5d0fe" opacity="0.65" />
+          </g>
+        ))}
+      </g>
+    ),
+    honey: (
+      <g>
+        <rect x="21" y="13" width="22" height="7" rx="3" fill="#b45309" stroke="#fde68a" strokeWidth="1" />
+        <rect x="18" y="20" width="28" height="32" rx="8" fill="url(#honeyGrad)" stroke="#fef08a" strokeWidth="1.2" />
+        <rect x="22" y="28" width="20" height="14" rx="3" fill="#fef3c7" opacity="0.92" />
+        <circle cx="32" cy="35" r="3.5" fill="#f59e0b" />
+        <path d="M23 24 Q26 22 29 24" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.6" />
+      </g>
+    ),
+    notebook: (
+      <g>
+        <rect x="17" y="12" width="28" height="40" rx="4" fill="url(#bookGrad)" stroke="#93c5fd" strokeWidth="1.2" />
+        <rect x="24" y="20" width="16" height="8" rx="2" fill="#f8fafc" />
+        {[17, 23, 29, 35, 41, 47].map((y) => (
+          <circle key={y} cx="17" cy={y} r="2" fill="#e2e8f0" />
+        ))}
+        <rect x="46" y="16" width="5" height="30" rx="1.5" fill="#facc15" />
+        <polygon points="46,46 51,46 48.5,52" fill="#fde68a" />
+      </g>
+    ),
+    paint: (
+      <g>
+        <path d="M32 14 C46 14, 52 24, 48 37 C46 45, 36 50, 26 48 C15 46, 12 34, 16 24 C19 17, 25 14, 32 14 Z" fill="#e2c799" stroke="#fef3c7" strokeWidth="1.2" />
+        <circle cx="24" cy="24" r="3.6" fill="#ef4444" />
+        <circle cx="34" cy="21" r="3.6" fill="#facc15" />
+        <circle cx="42" cy="28" r="3.6" fill="#38bdf8" />
+        <circle cx="38" cy="39" r="3.6" fill="#4ade80" />
+        <circle cx="24" cy="37" r="3.6" fill="#c084fc" />
+        <circle cx="28" cy="44" r="2.6" fill="#160b38" />
+      </g>
+    ),
+    cupcakes: (
+      <g>
+        <rect x="13" y="34" width="38" height="17" rx="3" fill="#ec4899" stroke="#fbcfe8" strokeWidth="1.2" />
+        <path d="M18 34 C18 22, 27 21, 27 34 Z" fill="#fbcfe8" />
+        <path d="M27 34 C27 19, 37 19, 37 34 Z" fill="#fde047" />
+        <path d="M37 34 C37 22, 46 21, 46 34 Z" fill="#93c5fd" />
+        <circle cx="22.5" cy="24" r="2" fill="#ef4444" />
+        <circle cx="32" cy="21" r="2" fill="#ef4444" />
+        <circle cx="41.5" cy="24" r="2" fill="#ef4444" />
+      </g>
+    ),
+    ruler: (
+      <g>
+        <rect x="14" y="22" width="36" height="18" rx="3" transform="rotate(-18 32 32)" fill="url(#rulerGrad)" stroke="#fef08a" strokeWidth="1.2" />
+        <line x1="20" y1="29" x2="22" y2="34" stroke="#78350f" strokeWidth="1.6" />
+        <line x1="27" y1="27" x2="29" y2="32" stroke="#78350f" strokeWidth="1.6" />
+        <line x1="34" y1="25" x2="36" y2="30" stroke="#78350f" strokeWidth="1.6" />
+        <line x1="41" y1="23" x2="43" y2="28" stroke="#78350f" strokeWidth="1.6" />
+      </g>
+    )
+  };
+
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl border border-amber-300/30 shadow-md shrink-0 bg-[#160b38]"
+      aria-hidden="true"
+    >
+      <defs>
+        <radialGradient id="grapeGrad" cx="35%" cy="30%" r="70%">
+          <stop offset="0%" stopColor="#d8b4fe" />
+          <stop offset="60%" stopColor="#9333ea" />
+          <stop offset="100%" stopColor="#581c87" />
+        </radialGradient>
+        <linearGradient id="honeyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#fde047" />
+          <stop offset="100%" stopColor="#d97706" />
+        </linearGradient>
+        <linearGradient id="bookGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#38bdf8" />
+          <stop offset="100%" stopColor="#1d4ed8" />
+        </linearGradient>
+        <linearGradient id="rulerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#fcd34d" />
+          <stop offset="100%" stopColor="#f59e0b" />
+        </linearGradient>
+      </defs>
+      {art[item.artKey]}
+    </svg>
+  );
+}
 
 const SCENARIOS = [
   {
-    title: "Maya's Fruit Market",
-    story: "Maya has $15 to spend at the fruit market. Help her fill the cart by tapping items on the shelf. Try to spend exactly $15!",
-    budget: 15,
-    shelf: [
-      { id: 'apple',  emoji: '🍎', name: 'Apple',      price: 3 },
-      { id: 'banana', emoji: '🍌', name: 'Banana',     price: 2 },
-      { id: 'orange', emoji: '🍊', name: 'Orange',     price: 4 },
-      { id: 'grape',  emoji: '🍇', name: 'Grapes',     price: 5 },
-      { id: 'mango',  emoji: '🥭', name: 'Mango',      price: 6 },
-      { id: 'straw',  emoji: '🍓', name: 'Strawberry', price: 3 },
+    receiptNo: '#1042',
+    storeName: "Maya's Fresh Market",
+    clerk: 'Maya',
+    total: 18,
+    knownItems: [
+      { name: 'Red Apples (1 basket)', price: 5 },
+      { name: 'Golden Mangoes (2-pack)', price: 7 }
     ],
+    prompt: 'One price on the receipt is smudged! Subtract the known items ($5 + $7) from $18, then select the matching item(s) from the shelf.',
+    shelf: [
+      { id: 'juice', name: 'Orange Juice', detail: '1L Carton', price: 6, img: '/assets/simulate/item_juice.jpg' },
+      { id: 'bread', name: 'Artisan Bread', detail: 'Fresh Loaf', price: 4, img: '/assets/simulate/item_bread.jpg' },
+      { id: 'apples', name: 'Red Apples', detail: '1 Basket', price: 5, img: '/assets/simulate/item_apples.jpg' },
+      { id: 'mango', name: 'Golden Mangoes', detail: '2-Pack', price: 7, img: '/assets/simulate/item_mango.jpg' },
+      { id: 'grapes', name: 'Purple Grapes', detail: '500g Bunch', price: 8, artKey: 'grapes' },
+      { id: 'honey', name: 'Honey Jar', detail: '250g Jar', price: 3, artKey: 'honey' }
+    ]
   },
   {
-    title: "School Supply Store",
-    story: "Zayn has $20 for school supplies. Tap items to add them to his bag. Spend exactly $20!",
-    budget: 20,
-    shelf: [
-      { id: 'notebook', emoji: '📓', name: 'Notebook', price: 5 },
-      { id: 'pencil',   emoji: '✏️', name: 'Pencils',  price: 3 },
-      { id: 'ruler',    emoji: '📏', name: 'Ruler',    price: 2 },
-      { id: 'eraser',   emoji: '🧹', name: 'Eraser',   price: 1 },
-      { id: 'colors',   emoji: '🎨', name: 'Colors',   price: 7 },
-      { id: 'glue',     emoji: '🧴', name: 'Glue',     price: 4 },
+    receiptNo: '#2087',
+    storeName: 'Sunbird School Supply',
+    clerk: 'Zayn',
+    total: 24,
+    knownItems: [
+      { name: 'Spiral Notebook', price: 6 },
+      { name: 'Artisan Lunch Loaf', price: 4 }
     ],
+    prompt: 'Two items were torn off this $24 school supply & lunch receipt! Find the missing balance ($24 − $6 − $4 = $14) and pick items totaling $14.',
+    shelf: [
+      { id: 'paint', name: 'Paint Set', detail: '12 Colors', price: 9, artKey: 'paint' },
+      { id: 'notebook', name: 'Math Notebook', detail: 'Spiral + Pen', price: 6, img: null, artKey: 'notebook' },
+      { id: 'apples', name: 'Apple Basket', detail: 'Class Snack', price: 5, img: '/assets/simulate/item_apples.jpg' },
+      { id: 'ruler', name: 'Wood Ruler', detail: '30 cm', price: 3, artKey: 'ruler' },
+      { id: 'juice', name: 'Orange Juice', detail: '1L Carton', price: 6, img: '/assets/simulate/item_juice.jpg' },
+      { id: 'honey', name: 'Honey Dipper', detail: 'Snack Pack', price: 2, artKey: 'honey' }
+    ]
   },
   {
-    title: "Party Snack Shop",
-    story: "The class has $18 for party snacks. Tap items to add them to the tray. Hit exactly $18!",
-    budget: 18,
-    shelf: [
-      { id: 'cupcake', emoji: '🧁', name: 'Cupcakes', price: 4 },
-      { id: 'cookie',  emoji: '🍪', name: 'Cookies',  price: 3 },
-      { id: 'juice',   emoji: '🧃', name: 'Juice',    price: 2 },
-      { id: 'chips',   emoji: '🍿', name: 'Popcorn',  price: 5 },
-      { id: 'candy',   emoji: '🍬', name: 'Candy',    price: 1 },
-      { id: 'cake',    emoji: '🎂', name: 'Cake',     price: 6 },
+    receiptNo: '#3115',
+    storeName: 'Grade 6 Party Bakery',
+    clerk: 'Vex',
+    total: 30,
+    knownItems: [
+      { name: 'Cupcake Box (3-pack)', price: 9 },
+      { name: 'Golden Mangoes (2-pack)', price: 7 }
     ],
-  },
+    prompt: 'Final receipt check! The class spent $30 total. Known items cost $9 and $7. Select items from the bakery shelf to match the exact missing amount!',
+    shelf: [
+      { id: 'grapes', name: 'Purple Grapes', detail: 'Party Tray', price: 8, artKey: 'grapes' },
+      { id: 'juice', name: 'Orange Juice', detail: '1L Carton', price: 6, img: '/assets/simulate/item_juice.jpg' },
+      { id: 'bread', name: 'Artisan Bread', detail: 'Fresh Loaf', price: 4, img: '/assets/simulate/item_bread.jpg' },
+      { id: 'cupcakes', name: 'Cupcake Box', detail: '3 Frosted', price: 9, artKey: 'cupcakes' },
+      { id: 'apples', name: 'Red Apples', detail: '1 Basket', price: 5, img: '/assets/simulate/item_apples.jpg' },
+      { id: 'honey', name: 'Honey Jar', detail: '250g Jar', price: 3, artKey: 'honey' }
+    ]
+  }
 ];
 
-export default function ShoppingMission({ onComplete }) {
+export default function ShoppingMission({ onComplete, onNextStation, audioEnabled = true }) {
   const [sceneIdx, setSceneIdx] = useState(0);
   const [cart, setCart] = useState({});
-  const [locked, setLocked] = useState(false);
+  const [solved, setSolved] = useState(false);
+  const [feedbackMsg, setFeedbackMsg] = useState(null);
   const [score, setScore] = useState(0);
 
   const scene = SCENARIOS[sceneIdx];
-  const cartTotal = Object.entries(cart).reduce((sum, [id, qty]) => {
-    const item = scene.shelf.find(s => s.id === id);
-    return sum + (item ? item.price * qty : 0);
-  }, 0);
-  const cartCount = Object.values(cart).reduce((s, q) => s + q, 0);
-  const isExact = cartTotal === scene.budget;
-  const isOver = cartTotal > scene.budget;
-  const remaining = scene.budget - cartTotal;
-  const fillPercent = Math.min(100, (cartTotal / scene.budget) * 100);
+  const knownSum = scene.knownItems.reduce((s, it) => s + it.price, 0);
+  const missingTarget = scene.total - knownSum;
 
-  const addItem = (id) => {
-    if (locked || isOver) return;
-    sounds.click();
-    setCart(prev => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
+  const selectedSum = Object.entries(cart).reduce((sum, [id, qty]) => {
+    const found = scene.shelf.find((s) => s.id === id);
+    return sum + (found ? found.price * qty : 0);
+  }, 0);
+
+  const grandTotal = knownSum + selectedSum;
+  const isExact = selectedSum === missingTarget;
+  const isOver = selectedSum > missingTarget;
+  const remaining = missingTarget - selectedSum;
+  const progressPct = Math.min(100, Math.round((grandTotal / scene.total) * 100));
+
+  const addItem = (item) => {
+    if (solved || selectedSum + item.price > missingTarget) return;
+    playClickSound();
+    setFeedbackMsg(null);
+    setCart((prev) => ({ ...prev, [item.id]: (prev[item.id] || 0) + 1 }));
   };
 
   const removeItem = (id) => {
-    if (locked) return;
-    sounds.click();
-    setCart(prev => {
+    if (solved) return;
+    playClickSound();
+    setFeedbackMsg(null);
+    setCart((prev) => {
       const next = { ...prev };
-      if (next[id] > 1) next[id]--;
+      if (next[id] > 1) next[id] -= 1;
       else delete next[id];
       return next;
     });
   };
 
-  const checkout = () => {
-    if (locked) return;
+  const handleVerify = () => {
+    if (solved) return;
     if (isExact) {
-      sounds.correct();
-      setLocked(true);
-      setScore(s => s + 1);
+      playCorrectChime();
+      setSolved(true);
+      setScore((s) => s + 1);
+      setFeedbackMsg({ ok: true, text: `Receipt repaired! $${knownSum} + $${selectedSum} = $${scene.total} ✓` });
+      if (audioEnabled) {
+        if (sceneIdx === SCENARIOS.length - 1) {
+          narrate(simulationCompleteNarration(0), true);
+        } else {
+          narrate(playCorrectNarration(sceneIdx), true);
+        }
+      }
     } else {
       sounds.wrong();
+      setFeedbackMsg({
+        ok: false,
+        text: isOver
+          ? `Too high! Remove $${selectedSum - missingTarget} to hit $${missingTarget}.`
+          : `You need $${remaining} more to match the missing $${missingTarget}!`
+      });
+      if (audioEnabled) {
+        narrate(playWrongNarration(sceneIdx), true);
+      }
     }
   };
 
-  const nextScene = () => {
-    const next = sceneIdx + 1;
-    if (next >= SCENARIOS.length) { onComplete?.(score); return; }
-    setSceneIdx(next);
-    setCart({});
-    setLocked(false);
+  const handleNextRound = () => {
+    playClickSound();
+    if (sceneIdx < SCENARIOS.length - 1) {
+      setSceneIdx((i) => i + 1);
+      setCart({});
+      setSolved(false);
+      setFeedbackMsg(null);
+    } else {
+      onComplete?.(score);
+      onNextStation?.();
+    }
   };
 
-  const clearCart = () => {
-    if (locked) return;
-    setCart({});
-  };
+  const allRoundsDone = solved && sceneIdx === SCENARIOS.length - 1;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', flex: 1, minHeight: 0, gap: 8, overflow: 'hidden' }}>
-      {/* Header & Story */}
-      <div style={{
-        padding: '10px 16px', borderRadius: 14, fontSize: '1.05rem', lineHeight: 1.45,
-        background: 'rgba(124,92,191,0.14)', border: '1px solid rgba(124,92,191,0.35)', color: 'rgba(255,255,255,0.9)',
-        display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12,
-      }}>
-        <div>
-          <strong style={{ color: 'var(--gold)', fontSize: '1.2rem', marginRight: 8 }}>{scene.title}</strong>
-          <span>— {scene.story}</span>
+    <div className="w-full h-full flex flex-col justify-between gap-2 text-white select-none overflow-hidden">
+      {/* Top Scenario Clue */}
+      <div className="bg-[#120728]/95 border border-amber-400/35 rounded-2xl px-3 py-2 flex items-center justify-between gap-3 shrink-0">
+        <div className="min-w-0">
+          <span className="font-display font-black text-xs sm:text-sm text-amber-300 mr-2">
+            🧾 {scene.storeName} ({scene.receiptNo})
+          </span>
+          <span className="text-[11px] sm:text-xs text-slate-200 font-semibold">
+            {scene.prompt}
+          </span>
         </div>
-        <div style={{ display: 'flex', gap: 12, flexShrink: 0, fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.05rem', color: 'var(--gold)' }}>
-          <span>🛒 {sceneIdx + 1}/{SCENARIOS.length}</span>
+        <div className="flex items-center gap-2 shrink-0 font-display font-black text-xs bg-amber-400/15 border border-amber-400/40 px-2.5 py-1 rounded-full text-amber-300">
+          <span>Receipt {sceneIdx + 1}/{SCENARIOS.length}</span>
           <span>⭐ {score}</span>
         </div>
       </div>
 
-      {/* Budget bar */}
-      <div style={{ padding: '10px 16px', borderRadius: 12, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.12)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.05rem' }}>
-          <span>💰 Budget: ${scene.budget}</span>
-          <span style={{ color: isExact ? '#00e676' : isOver ? '#ff5252' : '#FFD54F' }}>
-            Spent: ${cartTotal} {isExact ? '✓ Perfect Match!' : isOver ? '(over budget!)' : `($${remaining} left)`}
-          </span>
-        </div>
-        <div style={{ height: 10, borderRadius: 99, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
-          <motion.div
-            animate={{ width: `${fillPercent}%` }}
-            transition={{ type: 'spring', stiffness: 200, damping: 20 }}
-            style={{
-              height: '100%', borderRadius: 99,
-              background: isExact
-                ? 'linear-gradient(90deg, #00e676, #69f0ae)'
-                : isOver
-                  ? 'linear-gradient(90deg, #ff5252, #ff8a80)'
-                  : 'linear-gradient(90deg, var(--gold), #ff9800)',
-            }}
-          />
-        </div>
-      </div>
+      {/* Main 2-Column Interactive Workbench */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 flex-1 min-h-0 overflow-hidden">
+        {/* Left: Torn Paper Receipt + Balance Equation (5 cols) */}
+        <div className="md:col-span-5 bg-[#120728]/95 border border-purple-400/30 rounded-2xl p-2.5 flex flex-col justify-between gap-2 min-h-0 overflow-hidden">
+          {/* Paper Receipt Card */}
+          <div className="bg-[#fefce8] text-slate-900 rounded-xl p-2.5 border-2 border-dashed border-amber-500/70 shadow-lg flex flex-col gap-1 font-mono text-xs">
+            <div className="flex items-center justify-between border-b border-slate-300 pb-1">
+              <span className="font-black uppercase tracking-wider text-[11px]">{scene.storeName}</span>
+              <span className="text-[10px] text-slate-600">Clerk: {scene.clerk}</span>
+            </div>
 
-      {/* Shelf — tap to add */}
-      <div>
-        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.05rem', marginBottom: 6, color: 'rgba(255,255,255,0.85)' }}>
-          🏪 Tap items on the shelf to add them:
+            {scene.knownItems.map((it, i) => (
+              <div key={i} className="flex items-center justify-between text-[11px] font-bold">
+                <span className="truncate pr-2">✓ {it.name}</span>
+                <span>${it.price}.00</span>
+              </div>
+            ))}
+
+            {/* Smudged / Selected Missing Spot */}
+            <div
+              className={`flex items-center justify-between rounded-lg px-2 py-1 mt-0.5 border ${
+                isExact
+                  ? 'bg-emerald-100 border-emerald-500 text-emerald-900'
+                  : 'bg-amber-100 border-amber-500 text-amber-950'
+              }`}
+            >
+              <span className="font-black text-[11px]">
+                {Object.keys(cart).length === 0
+                  ? '❓ [SMUDGED PRICE]'
+                  : `+ Selected (${Object.values(cart).reduce((a, b) => a + b, 0)})`}
+              </span>
+              <span className="font-black text-xs">
+                {Object.keys(cart).length === 0 ? '$?' : `$${selectedSum}.00`}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between border-t-2 border-slate-800 pt-1 mt-0.5 font-black text-xs">
+              <span>RECEIPT TOTAL</span>
+              <span>${scene.total}.00</span>
+            </div>
+          </div>
+
+          {/* Selected Cart Chips */}
+          <div className="bg-[#0b041c] border border-white/15 rounded-xl p-2 flex flex-col gap-1.5 flex-1 min-h-0 overflow-y-auto">
+            <div className="flex items-center justify-between text-[11px] font-bold">
+              <span className="text-cyan-300">
+                Balance: ${scene.total} − ${knownSum} = <strong className="text-amber-300">${missingTarget} needed</strong>
+              </span>
+              <span className={isExact ? 'text-emerald-400 font-black' : 'text-amber-300 font-black'}>
+                {isExact ? '✓ Matched!' : `$${remaining} left`}
+              </span>
+            </div>
+
+            <div className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden">
+              <div
+                style={{ width: `${progressPct}%` }}
+                className={`h-full transition-all duration-300 rounded-full ${
+                  isExact ? 'bg-emerald-400' : 'bg-amber-400'
+                }`}
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 mt-0.5">
+              {Object.keys(cart).length === 0 ? (
+                <span className="text-[11px] text-slate-400 italic">
+                  Tap item images on the shelf →
+                </span>
+              ) : (
+                Object.entries(cart).map(([id, qty]) => {
+                  const item = scene.shelf.find((s) => s.id === id);
+                  if (!item) return null;
+                  return (
+                    <span
+                      key={id}
+                      className="inline-flex items-center gap-1.5 bg-amber-400/15 border border-amber-400/40 px-2 py-0.5 rounded-full text-[11px] font-bold text-amber-200"
+                    >
+                      <span>{item.name}{qty > 1 ? ` ×${qty}` : ''} (${item.price * qty})</span>
+                      {!solved && (
+                        <button
+                          onClick={() => removeItem(id)}
+                          className="w-4 h-4 rounded-full bg-rose-500/70 hover:bg-rose-500 text-white text-[10px] flex items-center justify-center cursor-pointer"
+                          title="Remove one"
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </span>
+                  );
+                })
+              )}
+            </div>
+          </div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8 }}>
-          {scene.shelf.map(item => {
-            const qty = cart[item.id] || 0;
-            const canAfford = cartTotal + item.price <= scene.budget;
-            return (
-              <motion.button
-                key={item.id}
-                whileTap={{ scale: 0.93 }}
-                onClick={() => addItem(item.id)}
-                disabled={locked || !canAfford}
-                style={{
-                  position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center',
-                  gap: 2, padding: '8px 4px', borderRadius: 14, border: '1.5px solid rgba(255,255,255,0.12)',
-                  background: qty > 0 ? 'rgba(255,193,7,0.12)' : 'rgba(255,255,255,0.04)',
-                  cursor: locked || !canAfford ? 'not-allowed' : 'pointer', color: '#fff',
-                  opacity: locked || !canAfford ? 0.4 : 1, fontFamily: 'var(--font-display)',
-                  transition: 'all 0.15s ease',
+
+        {/* Right: Illustrated Shelf — Select Items from Image Cards (7 cols) */}
+        <div className="md:col-span-7 bg-[#120728]/95 border border-purple-400/30 rounded-2xl p-2.5 flex flex-col justify-between gap-2 min-h-0 overflow-hidden">
+          <div className="flex items-center justify-between shrink-0">
+            <span className="font-display font-black text-xs text-cyan-300 uppercase tracking-wide">
+              🏪 Tap Store Items to Fill the Missing Value (${missingTarget})
+            </span>
+            {!solved && Object.keys(cart).length > 0 && (
+              <button
+                onClick={() => {
+                  playClickSound();
+                  setCart({});
+                  setFeedbackMsg(null);
                 }}
+                className="text-[11px] font-bold text-rose-300 hover:text-rose-200 cursor-pointer"
               >
-                <span style={{ fontSize: '1.8rem', lineHeight: 1.1 }}>{item.emoji}</span>
-                <span style={{ fontWeight: 800, fontSize: '0.9rem', whiteSpace: 'nowrap' }}>{item.name}</span>
-                <span style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--gold)' }}>${item.price}</span>
-                {qty > 0 && (
-                  <motion.span
-                    initial={{ scale: 0 }} animate={{ scale: 1 }}
-                    style={{
-                      position: 'absolute', top: -6, right: -6,
-                      background: 'var(--gold)', color: '#111', fontWeight: 900,
-                      fontSize: '0.8rem', width: 22, height: 22, borderRadius: 99,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    }}
-                  >
-                    {qty}
-                  </motion.span>
-                )}
-              </motion.button>
-            );
-          })}
-        </div>
-      </div>
+                🗑️ Clear Tray
+              </button>
+            )}
+          </div>
 
-      {/* Cart contents */}
-      <div style={{
-        padding: '8px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.04)',
-        border: '1px solid rgba(255,255,255,0.1)', minHeight: 48, display: 'flex', alignItems: 'center', gap: 10,
-      }}>
-        <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.95rem', color: 'rgba(255,255,255,0.7)', flexShrink: 0 }}>
-          🛒 Cart ({cartCount}):
-        </div>
-        {cartCount === 0 ? (
-          <span style={{ fontSize: '0.95rem', color: 'rgba(255,255,255,0.4)', fontStyle: 'italic' }}>
-            Click items above to start filling your cart
-          </span>
-        ) : (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, flex: 1 }}>
-            {Object.entries(cart).map(([id, qty]) => {
-              const item = scene.shelf.find(s => s.id === id);
-              if (!item) return null;
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 flex-1 min-h-0">
+            {scene.shelf.map((item) => {
+              const qty = cart[item.id] || 0;
+              const disabled = solved || selectedSum + item.price > missingTarget;
               return (
-                <motion.div
-                  key={id} initial={{ scale: 0 }} animate={{ scale: 1 }}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 6,
-                    padding: '4px 10px', borderRadius: 99,
-                    background: 'rgba(255,193,7,0.14)', border: '1px solid rgba(255,193,7,0.35)',
-                    fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '0.9rem',
-                  }}
+                <button
+                  key={item.id}
+                  onClick={() => addItem(item)}
+                  disabled={disabled}
+                  className={`relative rounded-2xl border-2 p-2 flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
+                    qty > 0
+                      ? 'border-amber-400 bg-amber-400/15 shadow-[0_0_14px_rgba(250,204,21,0.3)]'
+                      : disabled
+                      ? 'border-white/10 bg-white/5 opacity-40 cursor-not-allowed'
+                      : 'border-purple-400/30 bg-[#1c0f3d] hover:border-amber-400/70 hover:scale-[1.02]'
+                  }`}
                 >
-                  <span>{item.emoji} {qty > 1 ? `×${qty}` : ''} ${item.price * qty}</span>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); removeItem(id); }}
-                    disabled={locked}
-                    style={{
-                      background: 'rgba(255,82,82,0.35)', border: 'none', color: '#fff',
-                      borderRadius: 99, width: 18, height: 18, fontSize: '0.75rem',
-                      cursor: locked ? 'not-allowed' : 'pointer', display: 'flex',
-                      alignItems: 'center', justifyContent: 'center', padding: 0,
-                    }}
-                  >✕</button>
-                </motion.div>
+                  <StoreItemGraphic item={item} />
+                  <span className="font-display font-black text-xs text-white leading-tight text-center truncate w-full">
+                    {item.name}
+                  </span>
+                  <div className="flex items-center justify-between w-full px-1 text-[10px]">
+                    <span className="text-slate-300 font-semibold">{item.detail}</span>
+                    <span className="font-mono font-black text-amber-300 text-xs bg-amber-400/15 px-1.5 py-0.2 rounded">
+                      ${item.price}
+                    </span>
+                  </div>
+                  {qty > 0 && (
+                    <span className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center shadow-md">
+                      {qty}
+                    </span>
+                  )}
+                </button>
               );
             })}
           </div>
-        )}
+        </div>
       </div>
 
-      {/* Success celebration */}
-      <AnimatePresence>
-        {locked && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
-            style={{
-              padding: '8px 14px', borderRadius: 12, textAlign: 'center',
-              background: 'rgba(0,230,118,0.14)', border: '1.5px solid rgba(0,230,118,0.4)',
-              fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.15rem', color: '#00e676',
-            }}
-          >
-            🎉 Perfect shopping! You spent exactly ${scene.budget}!
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Bottom Action & Feedback Bar */}
+      <div className="bg-[#120728]/95 border border-purple-400/30 rounded-2xl px-3 py-2 flex items-center justify-between gap-3 shrink-0">
+        <span className={`text-xs font-extrabold ${feedbackMsg ? (feedbackMsg.ok ? 'text-emerald-300' : 'text-rose-300') : 'text-slate-300'}`}>
+          {feedbackMsg
+            ? feedbackMsg.text
+            : `Receipt Equation: $${knownSum} (known) + $${selectedSum} (selected) = $${grandTotal} / $${scene.total}`}
+        </span>
 
-      {/* Buttons */}
-      <div style={{ marginTop: 'auto', paddingTop: 4, flexShrink: 0, display: 'flex', gap: 8 }}>
-        {!locked && cartCount > 0 && (
-          <Button variant="outline" size="md" onClick={clearCart} style={{ fontSize: '1rem' }}>
-            🗑️ Clear
-          </Button>
-        )}
-        {!locked ? (
-          <Button variant="primary" size="md" onClick={checkout} disabled={cartCount === 0} style={{ flex: 1, fontSize: '1.1rem', fontWeight: 800 }}>
-            {isExact ? '🛒 Checkout — Perfect!' : isOver ? '💸 Over Budget!' : `🛒 Checkout ($${cartTotal} / $${scene.budget})`}
-          </Button>
+        {!solved ? (
+          <button
+            onClick={handleVerify}
+            disabled={Object.keys(cart).length === 0}
+            className="btn-gold font-display font-black text-xs sm:text-sm py-1.5 px-5 rounded-full cursor-pointer disabled:opacity-40 shrink-0"
+          >
+            {isExact ? '✓ Repair Receipt!' : `Check ($${selectedSum} / $${missingTarget})`}
+          </button>
         ) : (
-          <Button variant="primary" size="md" onClick={nextScene} style={{ flex: 1, fontSize: '1.1rem', fontWeight: 800 }}>
-            {sceneIdx + 1 >= SCENARIOS.length ? 'Finish Mission ⭐' : 'Next Store →'}
-          </Button>
+          <button
+            onClick={handleNextRound}
+            className="btn-gold font-display font-black text-xs sm:text-sm py-1.5 px-5 rounded-full cursor-pointer shrink-0"
+          >
+            {allRoundsDone ? 'Complete Station A ✓' : 'Next Receipt →'}
+          </button>
         )}
       </div>
     </div>
